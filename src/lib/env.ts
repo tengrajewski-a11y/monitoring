@@ -69,8 +69,7 @@ const envSchema = z.object({
     }),
 
   AUTH_SECRET: z
-    .string()
-    .optional()
+    .string({ error: checkAuthSecret(undefined) ?? "Brak zmiennej AUTH_SECRET." })
     .superRefine((v, ctx) => {
       const problem = checkAuthSecret(v);
       if (problem) ctx.addIssue({ code: "custom", message: problem });
