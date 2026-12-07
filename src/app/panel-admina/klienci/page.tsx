@@ -1,10 +1,14 @@
 import { prisma } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth";
 import { CreateClientForm } from "@/components/admin/CreateClientForm";
 import { ClientCard } from "@/components/admin/ClientCard";
 
 export const dynamic = "force-dynamic";
 
 export default async function KlienciPage() {
+  // Layout nie jest barierą bezpieczeństwa (nie renderuje się ponownie przy nawigacji) — sprawdzamy w stronie.
+  await requireAdmin();
+
   const [clients, domains] = await Promise.all([
     prisma.client.findMany({
       orderBy: { name: "asc" },

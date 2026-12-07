@@ -1,12 +1,31 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
-const PUBLIC_PATHS = ["/login"];
+/**
+ * Proxy (dawny middleware) — szybkie, „optymistyczne” sprawdzenie sesji na
+ * podstawie podpisu JWT. NIE jest jedyną barierą: każda strona, Server Action
+ * i Route Handler ponownie weryfikuje użytkownika w bazie (`getCurrentUser`),
+ * więc wyłączone konto / zmieniona rola przestają działać od razu.
+ */
+
+/** Ścieżki dostępne bez logowania. */
+function isPublicPath(pathname: string): boolean {
+  return (
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/api/health"
+  );
+}
+
+/** Route Handlery, które same uwierzytelniają żądania (sekret crona LUB sesja). */
+function isSelfAuthenticatingApi(pathname: string): boolean {
+  return pathname === "/api/ingest";
+}
 
 export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
-  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
+  if (isPublicPath(pathname) || isSelfAuthenticatingApi(pathname)) {
     return NextResponse.next();
   }
 
@@ -14,8 +33,11 @@ export async function proxy(request: NextRequest) {
   const session = token ? await verifySessionToken(token) : null;
 
   if (!session) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ ok: false, error: "Brak autoryzacji." }, { status: 401 });
+    }
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
+    if (pathname !== "/") loginUrl.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(loginUrl);
   }
 

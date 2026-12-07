@@ -1,9 +1,13 @@
 import { prisma } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth";
 import { updateDomain, toggleDomainActive } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function DziedzinyAdminPage() {
+  // Layout nie jest barierą bezpieczeństwa (nie renderuje się ponownie przy nawigacji) — sprawdzamy w stronie.
+  await requireAdmin();
+
   const domains = await prisma.domain.findMany({
     orderBy: { order: "asc" },
     include: { _count: { select: { items: true } } },

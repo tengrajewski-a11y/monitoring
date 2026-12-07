@@ -1,12 +1,19 @@
 import { prisma } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth";
 import { CreateUserForm } from "@/components/admin/CreateUserForm";
 import { UserRow } from "@/components/admin/UserRow";
 
 export const dynamic = "force-dynamic";
 
 export default async function UzytkownicyPage() {
+  // Layout nie jest barierą bezpieczeństwa (nie renderuje się ponownie przy nawigacji) — sprawdzamy w stronie.
+  await requireAdmin();
+
   const [users, clients] = await Promise.all([
-    prisma.user.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.user.findMany({
+      orderBy: { createdAt: "asc" },
+      select: { id: true, email: true, name: true, role: true, clientId: true, active: true },
+    }),
     prisma.client.findMany({ orderBy: { name: "asc" } }),
   ]);
 

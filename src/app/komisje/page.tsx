@@ -2,11 +2,13 @@ import Link from "next/link";
 import { getCommittees } from "@/lib/queries";
 import { FallbackNotice } from "@/components/badges";
 import { pluralizePL } from "@/lib/labels";
+import { requireUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function KomisjePage() {
-  const committees = await getCommittees();
+  const user = await requireUser();
+  const committees = await getCommittees(user);
 
   return (
     <div className="flex flex-col gap-6">

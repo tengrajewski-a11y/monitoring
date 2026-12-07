@@ -4,7 +4,8 @@ import { getCommitteeByCode } from "@/lib/queries";
 import { FallbackNotice } from "@/components/badges";
 import { COMMITTEE_TYPE_LABEL } from "@/lib/labels";
 import { TranscriptPanel } from "@/components/TranscriptPanel";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
+import { isStaffRole } from "@/lib/roles";
 import { isTranscriptionConfigured } from "@/lib/transcription";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +18,11 @@ export default async function KomisjaDetailPage({
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
-  const [committee, user] = await Promise.all([getCommitteeByCode(code), getCurrentUser()]);
+  const user = await requireUser();
+  const committee = await getCommitteeByCode(user, code);
   if (!committee) notFound();
 
-  const canEditTranscript = user?.role === "ADMIN" || user?.role === "AGENCY";
+  const canEditTranscript = isStaffRole(user.role);
 
   return (
     <div className="flex flex-col gap-6">
