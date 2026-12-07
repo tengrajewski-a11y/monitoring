@@ -256,7 +256,12 @@ model WatchPhrase {
   domainId  String?
   domain    Domain?  @relation(fields: [domainId], references: [id], onDelete: SetNull)
   active    Boolean  @default(true)
+  /// Zasięg wyszukiwania: "pl" (polskie media), "eu" (media unijne/anglojęzyczne), "all" (oba warianty)
+  region    String   @default("pl")
+  /// Notatka zespołu (np. dlaczego fraza jest obserwowana)
+  note      String?
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
   @@index([active])
   @@index([clientId])

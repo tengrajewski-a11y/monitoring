@@ -1,16 +1,19 @@
 import type { MediaItem } from "../../types";
 import { canonicalizeUrl, urlExternalId } from "./canonical";
-import { RSS_FEEDS, maxAgeDays, type FeedConfig, type MediaContext } from "./config";
+import { RSS_FEEDS, envList, maxAgeDays, type FeedConfig, type FeedRegion, type MediaContext } from "./config";
 import { errorMessage, fetchText, mapLimit, summarizeErrors } from "./http";
 import { looksLikeFeed, parseFeed } from "./rss";
 import { truncate } from "./text";
 import { isFresh, type MediaConnector } from "./types";
 
 /**
- * Polskie media przez RSS (lista zweryfikowanych kanałów w `config.ts`).
+ * Media przez RSS/Atom (lista zweryfikowanych kanałów w `config.ts`) — dwa konektory:
+ * "rss" (media polskie) i "rss-eu" (media i instytucje europejskie).
  * Kanały ogólne są filtrowane słowami kluczowymi dziedzin i frazami obserwowanymi
  * (pole `requireRelevance`), kanały branżowe trafiają w całości z domyślną dziedziną.
- * Dodatkowe kanały: zmienna MEDIA_EXTRA_FEEDS (JSON, ten sam kształt co FeedConfig).
+ * Konfiguracja bez zmiany kodu:
+ *  - MEDIA_EXTRA_FEEDS — JSON z dodatkowymi kanałami (kształt FeedConfig),
+ *  - MEDIA_FEEDS_DISABLED — lista id kanałów do wyłączenia (np. "onet,tvn24").
  */
 
 export function parseFeedItems(xml: string, feed: FeedConfig): MediaItem[] {
@@ -29,6 +32,7 @@ export function parseFeedItems(xml: string, feed: FeedConfig): MediaItem[] {
       publishedAt: e.publishedAt,
       domainSlugs: feed.domains,
       requireRelevance: feed.filter,
+      lang: feed.region === "eu" && !feed.id.endsWith("-pl") ? "en" : "pl",
       raw: { feed: feed.id, guid: e.guid, categories: e.categories.slice(0, 10) },
     };
   });
@@ -47,14 +51,18 @@ export function extraFeedsFromEnv(env: NodeJS.ProcessEnv): FeedConfig[] {
         url: String(f.url),
         domains: Array.isArray(f.domains) ? f.domains.map(String) : [],
         filter: f.filter !== false,
+        region: f.region === "eu" ? ("eu" as const) : ("pl" as const),
       }));
   } catch {
     return [];
   }
 }
 
-export function configuredFeeds(env: NodeJS.ProcessEnv): FeedConfig[] {
-  return [...RSS_FEEDS, ...extraFeedsFromEnv(env)];
+export function configuredFeeds(env: NodeJS.ProcessEnv, region?: FeedRegion): FeedConfig[] {
+  const disabled = new Set(envList("MEDIA_FEEDS_DISABLED", env).map((s) => s.toLowerCase()));
+  return [...RSS_FEEDS, ...extraFeedsFromEnv(env)].filter(
+    (f) => !disabled.has(f.id.toLowerCase()) && (!region || (f.region ?? "pl") === region),
+  );
 }
 
 async function fetchFeed(feed: FeedConfig): Promise<MediaItem[]> {
@@ -65,24 +73,36 @@ async function fetchFeed(feed: FeedConfig): Promise<MediaItem[]> {
   return parseFeedItems(text, feed);
 }
 
-export const polishRssConnector: MediaConnector = {
-  id: "rss",
-  label: "Polskie media (RSS)",
-  sourceType: "MEDIA",
-  checkConfig: () => null,
-  async run(ctx: MediaContext) {
-    const feeds = configuredFeeds(ctx.env);
-    const errors: string[] = [];
-    const batches = await mapLimit(feeds, 4, async (feed) => {
-      try {
-        return await fetchFeed(feed);
-      } catch (err) {
-        errors.push(`${feed.name}: ${errorMessage(err)}`);
-        return [];
-      }
-    });
-    const maxAge = maxAgeDays(ctx.env);
-    const items = batches.flat().filter((i) => isFresh(i.publishedAt, ctx.now, maxAge));
-    return { items, isFallback: false, errorMessage: summarizeErrors(errors) };
-  },
-};
+function rssConnector(region: FeedRegion): MediaConnector {
+  return {
+    id: region === "pl" ? "rss" : "rss-eu",
+    label: region === "pl" ? "Polskie media (RSS)" : "Media europejskie (RSS)",
+    sourceType: "MEDIA",
+    checkConfig: () => null,
+    async run(ctx: MediaContext) {
+      const feeds = configuredFeeds(ctx.env, region);
+      const errors: string[] = [];
+      const batches = await mapLimit(feeds, 4, async (feed) => {
+        try {
+          return await fetchFeed(feed);
+        } catch (err) {
+          errors.push(`${feed.name}: ${errorMessage(err)}`);
+          return [];
+        }
+      });
+      const maxAge = maxAgeDays(ctx.env);
+      const items = batches.flat().filter((i) => isFresh(i.publishedAt, ctx.now, maxAge));
+      return {
+        items,
+        isFallback: false,
+        errorMessage:
+          errors.length > 0 && errors.length === feeds.length
+            ? `Żaden kanał nie odpowiedział: ${summarizeErrors(errors)}`
+            : summarizeErrors(errors),
+      };
+    },
+  };
+}
+
+export const polishRssConnector = rssConnector("pl");
+export const euRssConnector = rssConnector("eu");

@@ -1,13 +1,15 @@
 import * as cheerio from "cheerio";
 import type { MediaItem } from "../../types";
-import { envList, maxAgeDays } from "./config";
+import { TELEGRAM_DEFAULT_CHANNELS, envList, maxAgeDays } from "./config";
 import { errorMessage, fetchText, mapLimit, summarizeErrors } from "./http";
 import { htmlToText, parseCompactNumber, titleFromText, truncate } from "./text";
 import { isFresh, skipped, type MediaConnector } from "./types";
 
 /**
  * Telegram — publiczny podgląd kanałów `https://t.me/s/<kanał>` (bez API i bez konta).
- * Strona pokazuje ~20 ostatnich wiadomości. Kanały konfiguruje się w TELEGRAM_CHANNELS:
+ * Strona pokazuje ~20 ostatnich wiadomości. Domyślnie monitorowana jest lista startowa
+ * TELEGRAM_DEFAULT_CHANNELS (config.ts); zmienna TELEGRAM_CHANNELS ją zastępuje
+ * ("-" lub "off" wyłącza Telegram). Format wpisu:
  *   "kanal"            — tylko wpisy pasujące do słów kluczowych dziedzin / fraz,
  *   "kanal:<dziedzina>" — wszystkie wpisy, oznaczone tą dziedziną (slug),
  *   "kanal:*"          — wszystkie wpisy, dziedziny wg słów kluczowych.
@@ -17,7 +19,9 @@ import { isFresh, skipped, type MediaConnector } from "./types";
 export type TelegramChannelConfig = { channel: string; domainSlug?: string; all: boolean };
 
 export function parseTelegramChannels(env: NodeJS.ProcessEnv): TelegramChannelConfig[] {
-  return envList("TELEGRAM_CHANNELS", env)
+  const fromEnv = envList("TELEGRAM_CHANNELS", env);
+  if (fromEnv.length === 1 && ["-", "off", "0"].includes(fromEnv[0].toLowerCase())) return [];
+  return (fromEnv.length > 0 ? fromEnv : TELEGRAM_DEFAULT_CHANNELS)
     .map((entry) => {
       const [rawName, opt] = entry.split(":").map((s) => s.trim());
       const channel = rawName.replace(/^@/, "").replace(/^https?:\/\/t\.me\/(s\/)?/, "");

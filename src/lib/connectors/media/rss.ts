@@ -128,7 +128,7 @@ export function parseFeed(xml: string): ParsedFeed {
         title: collapseWhitespace(htmlToText(firstText($, el, ["title"]) ?? "")),
         link: link.trim(),
         guid: firstText($, el, ["guid"]),
-        publishedAt: parseFeedDate(firstText($, el, ["pubDate", "dc\\:date", "published", "updated"])),
+        publishedAt: parseFeedDate(firstText($, el, ["pubDate", "dc\\:date", "published", "updated", "a10\\:updated", "atom\\:updated"])),
         summary: htmlToText(firstText($, el, ["description", "content\\:encoded", "summary"])) || undefined,
         author:
           firstText($, el, ["dc\\:creator", "author"])?.replace(/^\S+@\S+\s*\((.+)\)$/, "$1") || undefined,
