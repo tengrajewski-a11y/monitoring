@@ -230,7 +230,7 @@ model CommitteeSitting {
   @@index([date])
 }
 
-// --- Inteligencja: wyszukiwanie kontekstowe + AI (ekspert E) ----------------
+// --- Inteligencja: wyszukiwanie kontekstowe (ekspert E) ---------------------
 //
 // Indeks wyszukiwania jest GENERYCZNY: każdy rodzaj danych (pozycje monitoringu,
 // posiedzenia komisji, wypowiedzi z posiedzeń Sejmu, media, social media...) trafia
@@ -286,48 +286,4 @@ model SearchDocument {
   indexedAt      DateTime @default(now())
 
   @@unique([kind, refId])
-}
-
-/// Wygenerowany brief AI (tylko zespół agencji).
-model Brief {
-  id          String   @id @default(cuid())
-  title       String
-  /// "domain" | "client"
-  scopeType   String
-  domainId    String?
-  clientId    String?
-  periodFrom  DateTime
-  periodTo    DateTime
-  /// Treść briefu (JSON: sekcje z punktami i numerami źródeł)
-  content     Json
-  /// Lista źródeł [{ n, kind, refId, title, url, date, docType }]
-  sources     Json
-  model       String
-  createdById String?
-  createdAt   DateTime @default(now())
-
-  @@index([createdAt])
-  @@index([domainId])
-  @@index([clientId])
-}
-
-/// Log użycia modeli AI (koszty, limity per użytkownik).
-model AiUsage {
-  id                  String   @id @default(cuid())
-  userId              String?
-  /// "answer" | "brief" | "impact"
-  feature             String
-  model               String
-  inputTokens         Int      @default(0)
-  outputTokens        Int      @default(0)
-  cacheReadTokens     Int      @default(0)
-  cacheCreationTokens Int      @default(0)
-  durationMs          Int      @default(0)
-  /// "ok" | "error" | "refusal" | "max_tokens" | "unavailable"
-  status              String
-  error               String?
-  createdAt           DateTime @default(now())
-
-  @@index([userId, createdAt])
-  @@index([createdAt])
 }
