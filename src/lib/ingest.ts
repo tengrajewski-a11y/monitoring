@@ -3,110 +3,209 @@ import { fetchSejmItems } from "./connectors/sejm";
 import { fetchRclItems } from "./connectors/rcl";
 import { fetchEurLexItems } from "./connectors/eurlex";
 import { fetchKomisje } from "./connectors/komisje";
+import { dayKey } from "./connectors/dates";
+import { envInt } from "./connectors/http";
 import { STATUS_LABEL } from "./labels";
-import type { ConnectorResult, NormalizedItem } from "./types";
+import type { ConnectorOptions, ConnectorResult, NormalizedEvent, NormalizedItem } from "./types";
 import type { SourceType } from "../generated/prisma/client";
 
-const CONNECTORS: Record<SourceType, () => Promise<ConnectorResult>> = {
+const CONNECTORS: Record<SourceType, (opts: ConnectorOptions) => Promise<ConnectorResult>> = {
   SEJM: fetchSejmItems,
   RCL: fetchRclItems,
   EUR_LEX: fetchEurLexItems,
   MEDIA: async () => ({ items: [], isFallback: true, errorMessage: "Monitoring mediów: etap kolejny" }),
 };
 
-async function upsertItem(source: SourceType, item: NormalizedItem, isFallback: boolean) {
-  const domainRecords = await prisma.domain.findMany({
-    where: { slug: { in: item.domainSlugs } },
-    select: { id: true },
+export type IngestMode = "full" | "incremental";
+
+export type IngestOptions = {
+  /** Wymuś pełny import (bez okna przyrostowego). */
+  full?: boolean;
+};
+
+/**
+ * Okno importu przyrostowego: od startu ostatniego udanego importu źródła.
+ * Pełny import, gdy go wymuszono, gdy nie było jeszcze udanego importu albo gdy
+ * ostatni pełny import jest starszy niż INGEST_FULL_REFRESH_HOURS (domyślnie 24 h) —
+ * okresowy pełny przebieg wyrównuje ewentualne luki (np. zmiany bez `changeDate`).
+ */
+export async function resolveIngestWindow(
+  source: SourceType,
+  opts: IngestOptions = {},
+  now = new Date(),
+): Promise<{ mode: IngestMode; since?: Date }> {
+  if (opts.full) return { mode: "full" };
+  const refreshMs = envInt("INGEST_FULL_REFRESH_HOURS", 24) * 3_600_000;
+  const [lastSuccess, lastFull] = await Promise.all([
+    prisma.ingestionLog.findFirst({
+      where: { source, status: "success" },
+      orderBy: { startedAt: "desc" },
+      select: { startedAt: true },
+    }),
+    prisma.ingestionLog.findFirst({
+      where: { source, status: "success", mode: "full" },
+      orderBy: { startedAt: "desc" },
+      select: { startedAt: true },
+    }),
+  ]);
+  if (!lastSuccess || !lastFull || now.getTime() - lastFull.startedAt.getTime() > refreshMs) {
+    return { mode: "full" };
+  }
+  return { mode: "incremental", since: lastSuccess.startedAt };
+}
+
+type DomainCache = Map<string, string>;
+
+async function loadDomainIds(): Promise<DomainCache> {
+  const domains = await prisma.domain.findMany({ select: { id: true, slug: true } });
+  return new Map(domains.map((d) => [d.slug, d.id]));
+}
+
+function eventKey(label: string, date?: Date | null): string {
+  return `${label}|${dayKey(date)}`;
+}
+
+/**
+ * Zapisuje brakujące zdarzenia ze źródła (idempotentnie: klucz = etykieta + dzień).
+ * Dla nowej pozycji zdarzenia historyczne dostają `createdAt` = data zdarzenia, żeby
+ * strona alertów (sortowana po `createdAt`) nie zalała się historią przy pierwszym imporcie.
+ * Zwraca liczbę dopisanych zdarzeń.
+ */
+async function syncSourceEvents(itemId: string, events: NormalizedEvent[], isNewItem: boolean, now: Date) {
+  const existing = await prisma.itemEvent.findMany({
+    where: { itemId },
+    select: { label: true, date: true },
   });
+  const known = new Set(existing.map((e) => eventKey(e.label, e.date)));
+  const missing: NormalizedEvent[] = [];
+  for (const e of events) {
+    const key = eventKey(e.label, e.date);
+    if (known.has(key)) continue;
+    known.add(key);
+    missing.push(e);
+  }
+  if (missing.length === 0) return 0;
+  await prisma.itemEvent.createMany({
+    data: missing.map((e) => ({
+      itemId,
+      label: e.label,
+      date: e.date ?? null,
+      createdAt: isNewItem && e.date && e.date < now ? e.date : now,
+    })),
+  });
+  return missing.length;
+}
+
+async function upsertItem(
+  source: SourceType,
+  item: NormalizedItem,
+  isFallback: boolean,
+  domainIds: DomainCache,
+) {
+  const now = new Date();
+  const domainIdList = [...new Set(item.domainSlugs)]
+    .map((slug) => domainIds.get(slug))
+    .filter((id): id is string => Boolean(id));
 
   const existing = await prisma.monitoringItem.findUnique({
     where: { source_externalId: { source, externalId: item.externalId } },
     select: { id: true, status: true, stage: true },
   });
 
-  const saved = await prisma.monitoringItem.upsert({
-    where: { source_externalId: { source, externalId: item.externalId } },
-    create: {
-      source,
-      externalId: item.externalId,
-      kind: item.kind,
-      status: item.status,
-      title: item.title,
-      summary: item.summary,
-      stage: item.stage,
-      institution: item.institution,
-      url: item.url,
-      documentDate: item.documentDate,
-      publishedAt: item.publishedAt,
-      isFallback,
-      raw: item.raw ? JSON.stringify(item.raw) : undefined,
-      domains: {
-        create: domainRecords.map((d) => ({ domainId: d.id })),
-      },
-    },
-    update: {
-      kind: item.kind,
-      status: item.status,
-      title: item.title,
-      summary: item.summary,
-      stage: item.stage,
-      institution: item.institution,
-      url: item.url,
-      documentDate: item.documentDate,
-      publishedAt: item.publishedAt,
-      isFallback,
-      raw: item.raw ? JSON.stringify(item.raw) : undefined,
-    },
-    select: { id: true, createdAt: true, updatedAt: true },
-  });
+  const raw = item.raw ? JSON.stringify(item.raw) : undefined;
+  const common = {
+    kind: item.kind,
+    title: item.title,
+    institution: item.institution,
+    url: item.url,
+    documentDate: item.documentDate,
+    publishedAt: item.publishedAt,
+    isFallback,
+  };
+  // Pozycja częściowa (tylko z listy, bez szczegółów) nie nadpisuje bogatszych danych
+  // zapisanych wcześniej: statusu, etapu, opisu, linku do tekstu ani surowego JSON-a.
+  const detailed = {
+    status: item.status,
+    stage: item.stage ?? null,
+    summary: item.summary ?? null,
+    textUrl: item.textUrl ?? null,
+    raw,
+  };
+
+  const saved = existing
+    ? await prisma.monitoringItem.update({
+        where: { id: existing.id },
+        data: item.partial ? common : { ...common, ...detailed },
+        select: { id: true },
+      })
+    : await prisma.monitoringItem.create({
+        data: { source, externalId: item.externalId, ...common, ...detailed },
+        select: { id: true },
+      });
 
   // Odśwież tagi dziedzin (na wypadek zmiany klasyfikacji przy kolejnym imporcie)
   await prisma.itemDomain.deleteMany({ where: { itemId: saved.id } });
-  if (domainRecords.length > 0) {
+  if (domainIdList.length > 0) {
     await prisma.itemDomain.createMany({
-      data: domainRecords.map((d) => ({ itemId: saved.id, domainId: d.id })),
+      data: domainIdList.map((domainId) => ({ itemId: saved.id, domainId })),
     });
   }
 
+  // Historia ze źródła (etapy procesu, ogłoszenie aktu) — idempotentnie.
+  const addedEvents =
+    !item.partial && item.events?.length ? await syncSourceEvents(saved.id, item.events, !existing, now) : 0;
+
   // Alerty zmian: logujemy zdarzenie, gdy pozycja jest nowa albo zmienił się
   // jej etap/status względem poprzedniego importu — zasila to stronę /alerty.
+  // Gdy zmianę opisują już nowe zdarzenia ze źródła, nie dublujemy jej.
   if (!existing) {
     await prisma.itemEvent.create({
       data: {
         itemId: saved.id,
         label: `Nowa pozycja w monitoringu${item.stage ? `: ${item.stage}` : ""}`,
-        date: new Date(),
+        date: now,
+        createdAt: now,
       },
     });
+  } else if (item.partial || addedEvents > 0) {
+    // brak dodatkowego alertu
   } else if (item.stage && item.stage !== existing.stage) {
     await prisma.itemEvent.create({
-      data: { itemId: saved.id, label: item.stage, date: new Date() },
+      data: { itemId: saved.id, label: item.stage, date: now },
     });
   } else if (item.status !== existing.status) {
     await prisma.itemEvent.create({
       data: {
         itemId: saved.id,
         label: `Zmiana statusu: ${STATUS_LABEL[item.status]}`,
-        date: new Date(),
+        date: now,
       },
     });
   }
 
-  return saved.createdAt.getTime() === saved.updatedAt.getTime();
+  return !existing;
 }
 
-export async function ingestSource(source: SourceType) {
+export async function ingestSource(source: SourceType, opts: IngestOptions = {}) {
   const startedAt = new Date();
-  const result = await CONNECTORS[source]();
+  const window = await resolveIngestWindow(source, opts, startedAt);
+  const result = await CONNECTORS[source]({ since: window.since });
 
   let itemsNew = 0;
   let itemsUpdated = 0;
 
-  for (const item of result.items) {
-    const isNew = await upsertItem(source, item, result.isFallback);
-    if (isNew) itemsNew++;
-    else itemsUpdated++;
+  // Dane przykładowe nie mogą nadpisać ani zaśmiecić prawdziwych danych źródła.
+  const hasLiveData =
+    result.isFallback &&
+    (await prisma.monitoringItem.count({ where: { source, isFallback: false }, take: 1 })) > 0;
+
+  if (!hasLiveData) {
+    const domainIds = await loadDomainIds();
+    for (const item of result.items) {
+      const isNew = await upsertItem(source, item, result.isFallback, domainIds);
+      if (isNew) itemsNew++;
+      else itemsUpdated++;
+    }
   }
 
   await prisma.ingestionLog.create({
@@ -114,7 +213,9 @@ export async function ingestSource(source: SourceType) {
       source,
       startedAt,
       finishedAt: new Date(),
-      status: result.errorMessage ? "fallback" : "success",
+      // "success" = dane na żywo (ewentualne ostrzeżenia częściowej awarii w errorMessage).
+      status: result.isFallback ? "fallback" : "success",
+      mode: window.mode,
       itemsFound: result.items.length,
       itemsNew,
       itemsUpdated,
@@ -122,14 +223,14 @@ export async function ingestSource(source: SourceType) {
     },
   });
 
-  return { source, ...result, itemsNew, itemsUpdated };
+  return { source, ...result, mode: window.mode, itemsNew, itemsUpdated };
 }
 
-export async function ingestAll() {
+export async function ingestAll(opts: IngestOptions = {}) {
   const sources: SourceType[] = ["SEJM", "RCL", "EUR_LEX"];
   const results = [];
   for (const source of sources) {
-    results.push(await ingestSource(source));
+    results.push(await ingestSource(source, opts));
   }
   const komisje = await ingestKomisje();
   return { results, komisje };

@@ -134,6 +134,7 @@ model MonitoringItem {
   stage        String?
   institution  String?
   url          String
+  textUrl      String? // bezpośredni link do tekstu aktu/projektu (PDF/HTML), jeśli źródło go podaje
   documentDate DateTime?
   publishedAt  DateTime?
   updatedAt    DateTime   @updatedAt
@@ -189,6 +190,7 @@ model IngestionLog {
   itemsNew    Int        @default(0)
   itemsUpdated Int       @default(0)
   errorMessage String?
+  mode        String? // "full" | "incremental" — tryb importu (import przyrostowy od ostatniego udanego)
 
   @@index([startedAt])
   @@index([source, startedAt])
