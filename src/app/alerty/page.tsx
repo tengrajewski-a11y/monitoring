@@ -1,20 +1,23 @@
 import Link from "next/link";
 import { getDomains, getRecentEvents } from "@/lib/queries";
 import { SourceBadge, StatusBadge } from "@/components/badges";
+import { requireUser } from "@/lib/auth";
+import { firstParam } from "@/lib/search-params";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ dziedzina?: string }>;
+type SearchParams = Promise<{ dziedzina?: string | string[] }>;
 
 export default async function AlertyPage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
-  const sp = await searchParams;
+  const user = await requireUser();
+  const sp = { dziedzina: firstParam((await searchParams).dziedzina)?.slice(0, 100) };
   const [domains, events] = await Promise.all([
-    getDomains(),
-    getRecentEvents({ domainSlug: sp.dziedzina || undefined }, 80),
+    getDomains(user),
+    getRecentEvents(user, { domainSlug: sp.dziedzina || undefined }, 80),
   ]);
 
   return (
