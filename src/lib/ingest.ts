@@ -239,58 +239,52 @@ export async function ingestAll(opts: IngestOptions = {}) {
 export async function ingestKomisje() {
   const result = await fetchKomisje();
 
-  for (const c of result.committees) {
-    await prisma.committee.upsert({
-      where: { code: c.code },
-      create: {
-        code: c.code,
-        name: c.name,
-        nameGenitive: c.nameGenitive,
-        type: c.type,
-        scope: c.scope,
-        phone: c.phone,
-        isFallback: result.isFallback,
-      },
-      update: {
-        name: c.name,
-        nameGenitive: c.nameGenitive,
-        type: c.type,
-        scope: c.scope,
-        phone: c.phone,
-        isFallback: result.isFallback,
-      },
-    });
+  // Dane przykładowe nie nadpisują prawdziwych komisji zapisanych wcześniej.
+  if (result.isFallback && (await prisma.committee.count({ where: { isFallback: false } })) > 0) {
+    return {
+      committees: 0,
+      sittings: 0,
+      isFallback: true,
+      errorMessage: result.errorMessage,
+    };
   }
 
-  for (const s of result.sittings) {
-    const committee = await prisma.committee.findUnique({
-      where: { code: s.committeeCode },
+  const committeeIds = new Map<string, string>();
+  for (const c of result.committees) {
+    const data = {
+      name: c.name,
+      nameGenitive: c.nameGenitive,
+      type: c.type,
+      scope: c.scope,
+      phone: c.phone,
+      active: c.active,
+      isFallback: result.isFallback,
+    };
+    const saved = await prisma.committee.upsert({
+      where: { code: c.code },
+      create: { code: c.code, ...data },
+      update: data,
       select: { id: true },
     });
-    if (!committee) continue;
+    committeeIds.set(c.code, saved.id);
+  }
 
+  let sittings = 0;
+  for (const s of result.sittings) {
+    const committeeId = committeeIds.get(s.committeeCode);
+    if (!committeeId) continue;
+    const data = { date: s.date, agenda: s.agenda, remoteUrl: s.remoteUrl, isFallback: result.isFallback };
     await prisma.committeeSitting.upsert({
-      where: { committeeId_number: { committeeId: committee.id, number: s.number } },
-      create: {
-        committeeId: committee.id,
-        number: s.number,
-        date: s.date,
-        agenda: s.agenda,
-        remoteUrl: s.remoteUrl,
-        isFallback: result.isFallback,
-      },
-      update: {
-        date: s.date,
-        agenda: s.agenda,
-        remoteUrl: s.remoteUrl,
-        isFallback: result.isFallback,
-      },
+      where: { committeeId_number: { committeeId, number: s.number } },
+      create: { committeeId, number: s.number, ...data },
+      update: data,
     });
+    sittings++;
   }
 
   return {
     committees: result.committees.length,
-    sittings: result.sittings.length,
+    sittings,
     isFallback: result.isFallback,
     errorMessage: result.errorMessage,
   };
