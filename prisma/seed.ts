@@ -1,3 +1,4 @@
+import "dotenv/config";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/db";
