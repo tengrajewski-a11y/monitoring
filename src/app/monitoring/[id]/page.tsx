@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getItemById } from "@/lib/queries";
+import { requireUser } from "@/lib/auth";
 import { StatusBadge, SourceBadge, KindLabel, DomainTag, FallbackNotice } from "@/components/badges";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,9 @@ export default async function ItemDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const item = await getItemById(id);
+  const user = await requireUser();
+  // Pozycja spoza dziedzin klienta zwraca null → 404 (bez ujawniania, że istnieje).
+  const item = await getItemById(user, id);
   if (!item) notFound();
 
   return (

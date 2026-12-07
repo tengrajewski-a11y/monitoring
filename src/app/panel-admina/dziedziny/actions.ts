@@ -1,37 +1,60 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 
-async function assertAdmin() {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "ADMIN") {
-    throw new Error("Brak uprawnień administratora.");
-  }
+const idSchema = z.string().trim().min(1).max(64);
+
+function str(value: FormDataEntryValue | null): string | undefined {
+  return typeof value === "string" ? value : undefined;
 }
 
+const updateDomainSchema = z.object({
+  id: idSchema,
+  name: z.string().trim().min(1).max(100),
+  description: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .transform((v) => (v ? v : null)),
+  // Kolor trafia do atrybutu style — dopuszczamy wyłącznie #RRGGBB (brak wstrzykiwania CSS).
+  color: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional()
+    .transform((v) => v ?? "#111111"),
+});
+
 export async function updateDomain(formData: FormData) {
-  await assertAdmin();
+  await requireAdmin();
 
-  const id = String(formData.get("id"));
-  const name = String(formData.get("name") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim();
-  const color = String(formData.get("color") ?? "#111111").trim();
+  const parsed = updateDomainSchema.safeParse({
+    id: str(formData.get("id")),
+    name: str(formData.get("name")) ?? "",
+    description: str(formData.get("description")),
+    color: str(formData.get("color")),
+  });
+  if (!parsed.success) return;
+  const { id, name, description, color } = parsed.data;
 
-  if (!name) return;
+  const exists = await prisma.domain.findUnique({ where: { id }, select: { id: true } });
+  if (!exists) return;
 
   await prisma.domain.update({
     where: { id },
-    data: { name, description: description || null, color },
+    data: { name, description, color },
   });
   revalidatePath("/panel-admina/dziedziny");
   revalidatePath("/dziedziny");
 }
 
 export async function toggleDomainActive(formData: FormData) {
-  await assertAdmin();
-  const id = String(formData.get("id"));
+  await requireAdmin();
+  const id = idSchema.parse(str(formData.get("id")));
   const domain = await prisma.domain.findUnique({ where: { id } });
   if (!domain) return;
   await prisma.domain.update({ where: { id }, data: { active: !domain.active } });

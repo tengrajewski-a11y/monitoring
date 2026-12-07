@@ -1,15 +1,77 @@
+/**
+ * Warstwa dostępu do danych (DAL) dla stron aplikacji.
+ *
+ * Każda funkcja zwracająca dane monitoringu przyjmuje `viewer` (zalogowanego
+ * użytkownika) i stosuje zakres widoczności:
+ *  - ADMIN / AGENCY — wszystkie dane,
+ *  - CLIENT — wyłącznie pozycje otagowane co najmniej jedną z aktywnych
+ *    dziedzin przypisanych do jego klienta (ClientDomain); bez transkrypcji
+ *    posiedzeń komisji (materiał roboczy agencji),
+ *  - nieznana rola / klient bez przypisania — nic.
+ *
+ * `viewer` jest parametrem wymaganym, żeby nie dało się „zapomnieć” o zakresie.
+ */
 import { prisma } from "./db";
-import type { ItemStatus, SourceType } from "../generated/prisma/client";
+import type { Prisma, ItemStatus, SourceType, UserRole } from "../generated/prisma/client";
+import { isStaffRole } from "./roles";
 
-export async function getDomains() {
+export type Viewer = { role: UserRole; clientId: string | null };
+
+export type AccessScope = { all: true } | { all: false; domainIds: string[] };
+
+/** Ustala zakres danych widocznych dla użytkownika. */
+export async function resolveAccessScope(viewer: Viewer): Promise<AccessScope> {
+  if (isStaffRole(viewer.role)) return { all: true };
+  if (viewer.role !== "CLIENT" || !viewer.clientId) return { all: false, domainIds: [] };
+  const rows = await prisma.clientDomain.findMany({
+    where: { clientId: viewer.clientId, client: { active: true }, domain: { active: true } },
+    select: { domainId: true },
+  });
+  return { all: false, domainIds: rows.map((r) => r.domainId) };
+}
+
+/** Warunek widoczności pozycji monitoringu dla danego zakresu. */
+export function itemScopeWhere(scope: AccessScope): Prisma.MonitoringItemWhereInput {
+  if (scope.all) return {};
+  return { domains: { some: { domainId: { in: scope.domainIds } } } };
+}
+
+function domainScopeWhere(scope: AccessScope): Prisma.DomainWhereInput {
+  return scope.all ? {} : { id: { in: scope.domainIds } };
+}
+
+/** Dołączane tagi dziedzin — klient widzi tylko swoje dziedziny na kartach pozycji. */
+function itemDomainsInclude(scope: AccessScope) {
+  return {
+    where: scope.all ? undefined : { domainId: { in: scope.domainIds } },
+    include: { domain: true },
+  } satisfies Prisma.MonitoringItem$domainsArgs;
+}
+
+export async function getDomains(viewer: Viewer) {
+  const scope = await resolveAccessScope(viewer);
   return prisma.domain.findMany({
-    where: { active: true },
+    where: { active: true, ...domainScopeWhere(scope) },
     orderBy: { order: "asc" },
   });
 }
 
-export async function getDomainBySlug(slug: string) {
-  return prisma.domain.findUnique({ where: { slug } });
+export async function getDomainBySlug(viewer: Viewer, slug: string) {
+  const scope = await resolveAccessScope(viewer);
+  return prisma.domain.findFirst({ where: { slug, ...domainScopeWhere(scope) } });
+}
+
+/** Dziedziny ze słowami kluczowymi i liczbą pozycji (strona /dziedziny). */
+export async function getDomainsOverview(viewer: Viewer) {
+  const scope = await resolveAccessScope(viewer);
+  return prisma.domain.findMany({
+    where: { active: true, ...domainScopeWhere(scope) },
+    orderBy: { order: "asc" },
+    include: {
+      _count: { select: { items: true } },
+      keywords: true,
+    },
+  });
 }
 
 export type ItemFilters = {
@@ -19,14 +81,22 @@ export type ItemFilters = {
   q?: string;
 };
 
+export const SEARCH_MAX_WORDS = 8;
+export const SEARCH_MAX_WORD_LENGTH = 100;
+
 /**
  * Wyszukiwanie po frazach: fraza jest dzielona na pojedyncze słowa, a każde
  * z nich musi wystąpić (bez rozróżniania wielkości liter) w tytule, opisie,
  * instytucji lub aktualnym etapie — dzięki temu np. "energia sejm" znajdzie
  * dokumenty zawierające oba słowa niezależnie od kolejności.
  */
-function buildSearchWhere(q: string) {
-  const words = q.trim().split(/\s+/).filter(Boolean).slice(0, 8);
+export function buildSearchWhere(q: string): Prisma.MonitoringItemWhereInput {
+  const words = q
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, SEARCH_MAX_WORDS)
+    .map((w) => w.slice(0, SEARCH_MAX_WORD_LENGTH));
   if (words.length === 0) return {};
 
   return {
@@ -41,104 +111,127 @@ function buildSearchWhere(q: string) {
   };
 }
 
-export async function getItems(filters: ItemFilters = {}, take = 50) {
+/** Łączy filtry użytkownika z zakresem widoczności (AND — filtry nie mogą poszerzyć zakresu). */
+export function buildItemWhere(filters: ItemFilters, scope: AccessScope): Prisma.MonitoringItemWhereInput {
+  const and: Prisma.MonitoringItemWhereInput[] = [itemScopeWhere(scope)];
+  if (filters.source) and.push({ source: filters.source });
+  if (filters.status) and.push({ status: filters.status });
+  if (filters.domainSlug) and.push({ domains: { some: { domain: { slug: filters.domainSlug } } } });
+  if (filters.q) and.push(buildSearchWhere(filters.q));
+  return { AND: and };
+}
+
+export async function getItems(viewer: Viewer, filters: ItemFilters = {}, take = 50) {
+  const scope = await resolveAccessScope(viewer);
   return prisma.monitoringItem.findMany({
-    where: {
-      source: filters.source,
-      status: filters.status,
-      ...(filters.domainSlug
-        ? { domains: { some: { domain: { slug: filters.domainSlug } } } }
-        : {}),
-      ...(filters.q ? buildSearchWhere(filters.q) : {}),
-    },
-    include: {
-      domains: { include: { domain: true } },
-    },
+    where: buildItemWhere(filters, scope),
+    include: { domains: itemDomainsInclude(scope) },
     orderBy: [{ documentDate: "desc" }, { createdAt: "desc" }],
-    take,
+    take: Math.min(Math.max(take, 1), 500),
   });
 }
 
-export async function getItemById(id: string) {
-  return prisma.monitoringItem.findUnique({
-    where: { id },
+/** Szczegóły pozycji — null, jeśli nie istnieje LUB jest poza zakresem użytkownika (ochrona IDOR). */
+export async function getItemById(viewer: Viewer, id: string) {
+  const scope = await resolveAccessScope(viewer);
+  return prisma.monitoringItem.findFirst({
+    where: { AND: [{ id }, itemScopeWhere(scope)] },
     include: {
-      domains: { include: { domain: true } },
+      domains: itemDomainsInclude(scope),
       events: { orderBy: { date: "desc" } },
     },
   });
 }
 
-export async function getDashboardStats() {
-  const [domains, totalItems, bySourceRaw, recentItems, lastLogs] = await Promise.all([
+export async function getDashboardStats(viewer: Viewer) {
+  const scope = await resolveAccessScope(viewer);
+  const itemWhere = itemScopeWhere(scope);
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
+
+  const [domains, totalItems, bySourceRaw, recentItems, lastLogs, newThisWeek] = await Promise.all([
     prisma.domain.findMany({
-      where: { active: true },
+      where: { active: true, ...domainScopeWhere(scope) },
       orderBy: { order: "asc" },
       include: { _count: { select: { items: true } } },
     }),
-    prisma.monitoringItem.count(),
-    prisma.monitoringItem.groupBy({ by: ["source"], _count: { _all: true } }),
+    prisma.monitoringItem.count({ where: itemWhere }),
+    prisma.monitoringItem.groupBy({ by: ["source"], where: itemWhere, _count: { _all: true } }),
     prisma.monitoringItem.findMany({
+      where: itemWhere,
       orderBy: [{ documentDate: "desc" }, { createdAt: "desc" }],
       take: 8,
-      include: { domains: { include: { domain: true } } },
+      include: { domains: itemDomainsInclude(scope) },
     }),
     prisma.ingestionLog.findMany({
       orderBy: { startedAt: "desc" },
       take: 3,
       distinct: ["source"],
+      // Bez errorMessage — szczegóły błędów importu są tylko dla zespołu (getIngestionLogs).
+      select: { id: true, source: true, startedAt: true, finishedAt: true, status: true },
     }),
+    prisma.monitoringItem.count({ where: { AND: [itemWhere, { createdAt: { gte: weekAgo } }] } }),
   ]);
 
   const bySource = Object.fromEntries(
     bySourceRaw.map((r) => [r.source, r._count._all]),
   ) as Record<SourceType, number>;
 
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
-  const newThisWeek = await prisma.monitoringItem.count({
-    where: { createdAt: { gte: weekAgo } },
-  });
-
   return { domains, totalItems, bySource, recentItems, lastLogs, newThisWeek };
 }
 
-export async function getIngestionLogs() {
+/** Pełne logi importu (z komunikatami błędów) — tylko zespół agencji. */
+export async function getIngestionLogs(viewer: Viewer) {
+  if (!isStaffRole(viewer.role)) return [];
   return prisma.ingestionLog.findMany({
     orderBy: { startedAt: "desc" },
     take: 20,
   });
 }
 
-export async function getCommittees() {
+/** Komisje sejmowe (dane publiczne z API Sejmu) — widoczne dla wszystkich zalogowanych. */
+export async function getCommittees(viewer: Viewer) {
+  void viewer;
   return prisma.committee.findMany({
     where: { active: true },
     orderBy: { name: "asc" },
     include: {
       _count: { select: { sittings: true } },
-      sittings: { orderBy: { date: "desc" }, take: 1 },
+      sittings: { orderBy: { date: "desc" }, take: 1, omit: { transcript: true } },
     },
   });
 }
 
-export async function getCommitteeByCode(code: string) {
-  return prisma.committee.findUnique({
+/** Komisja z posiedzeniami. Transkrypcje (praca agencji) tylko dla zespołu. */
+export async function getCommitteeByCode(viewer: Viewer, code: string) {
+  const committee = await prisma.committee.findUnique({
     where: { code },
     include: {
       sittings: { orderBy: [{ date: "desc" }, { number: "desc" }] },
     },
   });
+  if (!committee) return null;
+  if (isStaffRole(viewer.role)) return committee;
+  return {
+    ...committee,
+    sittings: committee.sittings.map((s) => ({ ...s, transcript: null })),
+  };
 }
 
 /** Ostatnie zdarzenia (nowe pozycje / zmiany statusu i etapu) — zasila stronę "Alerty". */
-export async function getRecentEvents(filters: { domainSlug?: string } = {}, take = 50) {
+export async function getRecentEvents(viewer: Viewer, filters: { domainSlug?: string } = {}, take = 50) {
+  const scope = await resolveAccessScope(viewer);
+  const itemWhere: Prisma.MonitoringItemWhereInput = {
+    AND: [
+      itemScopeWhere(scope),
+      filters.domainSlug ? { domains: { some: { domain: { slug: filters.domainSlug } } } } : {},
+    ],
+  };
   return prisma.itemEvent.findMany({
-    where: filters.domainSlug
-      ? { item: { domains: { some: { domain: { slug: filters.domainSlug } } } } }
-      : {},
+    where: { item: itemWhere },
     include: {
-      item: { include: { domains: { include: { domain: true } } } },
+      item: { include: { domains: itemDomainsInclude(scope) } },
     },
     orderBy: { createdAt: "desc" },
-    take,
+    take: Math.min(Math.max(take, 1), 500),
   });
 }

@@ -3,13 +3,16 @@ import { getDashboardStats } from "@/lib/queries";
 import { ItemCard } from "@/components/ItemCard";
 import { SourceBadge } from "@/components/badges";
 import { RefreshButton } from "@/components/RefreshButton";
+import { requireUser } from "@/lib/auth";
+import { isStaffRole } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
 const SOURCE_ORDER = ["SEJM", "RCL", "EUR_LEX", "MEDIA"] as const;
 
 export default async function DashboardPage() {
-  const stats = await getDashboardStats();
+  const user = await requireUser();
+  const stats = await getDashboardStats(user);
 
   return (
     <div className="flex flex-col gap-10">
@@ -27,7 +30,7 @@ export default async function DashboardPage() {
             pogrupowane według dziedzin.
           </p>
         </div>
-        <RefreshButton />
+        {isStaffRole(user.role) && <RefreshButton />}
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">

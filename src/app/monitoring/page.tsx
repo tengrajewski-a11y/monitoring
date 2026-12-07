@@ -2,34 +2,22 @@ import { Suspense } from "react";
 import { getDomains, getItems } from "@/lib/queries";
 import { ItemCard } from "@/components/ItemCard";
 import { FilterBar } from "@/components/FilterBar";
-import type { ItemStatus, SourceType } from "@/generated/prisma/client";
+import { requireUser } from "@/lib/auth";
+import { parseItemSearchParams } from "@/lib/search-params";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{
-  dziedzina?: string;
-  zrodlo?: string;
-  status?: string;
-  q?: string;
-}>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function MonitoringPage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
-  const sp = await searchParams;
-  const domains = await getDomains();
-
-  const items = await getItems(
-    {
-      domainSlug: sp.dziedzina || undefined,
-      source: (sp.zrodlo as SourceType) || undefined,
-      status: (sp.status as ItemStatus) || undefined,
-      q: sp.q || undefined,
-    },
-    100,
-  );
+  const user = await requireUser();
+  // Parametry z URL są niezaufane — niepoprawne wartości enumów są ignorowane (zamiast błędu 500).
+  const filters = parseItemSearchParams(await searchParams);
+  const [domains, items] = await Promise.all([getDomains(user), getItems(user, filters, 100)]);
 
   return (
     <div className="flex flex-col gap-6">

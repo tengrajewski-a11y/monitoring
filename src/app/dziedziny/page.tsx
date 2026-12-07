@@ -1,17 +1,12 @@
 import Link from "next/link";
-import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { getDomainsOverview } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function DziedzinyPage() {
-  const domains = await prisma.domain.findMany({
-    where: { active: true },
-    orderBy: { order: "asc" },
-    include: {
-      _count: { select: { items: true } },
-      keywords: true,
-    },
-  });
+  const user = await requireUser();
+  const domains = await getDomainsOverview(user);
 
   return (
     <div className="flex flex-col gap-6">

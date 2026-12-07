@@ -1,24 +1,37 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
-import { SESSION_COOKIE, verifySessionToken, type SessionPayload } from "./session";
+import { redirect } from "next/navigation";
+import { SESSION_COOKIE } from "./session";
+import { loadSessionUser, type SessionUser } from "./session-user";
+import { ADMIN_ROLES, STAFF_ROLES, assertRole } from "./roles";
 
-/** Zwraca zalogowanego użytkownika (z tokenu sesji) albo null, jeśli nikt nie jest zalogowany. */
-export async function getCurrentUser(): Promise<SessionPayload | null> {
+export type { SessionUser } from "./session-user";
+
+/**
+ * Zwraca zalogowanego użytkownika albo null. Weryfikuje podpis tokenu ORAZ stan
+ * konta w bazie (aktywne, ta sama rola i wersja sesji) — wyłączenie konta lub
+ * zmiana roli natychmiast kończą istniejące sesje. Wynik jest memoizowany na
+ * czas jednego żądania (React `cache`).
+ */
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const store = await cookies();
-  const token = store.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
-  return verifySessionToken(token);
-}
+  return loadSessionUser(store.get(SESSION_COOKIE)?.value);
+});
 
-export async function requireUser(): Promise<SessionPayload> {
+/** Wymaga zalogowania — w przeciwnym razie przekierowuje na /login (strony i Server Actions). */
+export async function requireUser(): Promise<SessionUser> {
   const user = await getCurrentUser();
-  if (!user) throw new Error("Brak zalogowanego użytkownika.");
+  if (!user) redirect("/login");
   return user;
 }
 
 /** Zespół agencji (AGENCY/ADMIN) — wyklucza rolę CLIENT, np. dla operacji edycyjnych. */
-export async function requireStaff(): Promise<SessionPayload> {
-  const user = await requireUser();
-  if (user.role === "CLIENT") throw new Error("Brak uprawnień.");
-  return user;
+export async function requireStaff(): Promise<SessionUser> {
+  return assertRole(await requireUser(), STAFF_ROLES);
+}
+
+/** Tylko administrator. */
+export async function requireAdmin(): Promise<SessionUser> {
+  return assertRole(await requireUser(), ADMIN_ROLES);
 }
