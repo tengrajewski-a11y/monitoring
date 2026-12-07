@@ -1,0 +1,99 @@
+[
+ {
+  "appointmentDate": "2023-11-21",
+  "code": "ESK",
+  "compositionDate": "2023-11-21",
+  "members": [
+   {
+    "club": "PiS",
+    "firstName": "Marek",
+    "function": "przewodniczący",
+    "id": 360,
+    "joinDate": "2023-11-21",
+    "lastFirstName": "Suski Marek",
+    "lastName": "Suski"
+   },
+   {
+    "club": "PiS",
+    "firstName": "Iwona",
+    "id": 7,
+    "joinDate": "2023-11-21",
+    "lastFirstName": "Arent Iwona",
+    "lastName": "Arent"
+   },
+   {
+    "club": "PiS",
+    "firstName": "Marek",
+    "id": 416,
+    "joinDate": "2023-12-19",
+    "lastFirstName": "Wesoły Marek",
+    "lastName": "Wesoły"
+   },
+   {
+    "club": "PiS",
+    "firstName": "Krzysztof",
+    "id": 386,
+    "joinDate": "2023-11-21",
+    "lastFirstName": "Tchórzewski Krzysztof",
+    "lastName": "Tchórzewski"
+   }
+  ],
+  "name": "Komisja do Spraw Energii, Klimatu i Aktywów Państwowych",
+  "nameGenitive": "Komisji do Spraw Energii, Klimatu i Aktywów Państwowych",
+  "phone": "(22) 694-10-78, 694-19-64",
+  "scope": "Do zakresu działania Komisji należą sprawy polityki energetycznej państwa, w tym sprawy funkcjonowania otwartego zintegrowanego rynku energii i mechanizmów zapewnienia bezpieczeństwa energetycznego państwa oraz sprawy gospodarki surowcami mineralnymi o charakterze paliw kopalnych, sprawy klimatu a t",
+  "subCommittees": [
+   "ESK01N",
+   "ESK01S",
+   "ESK02S",
+   "ESK03S"
+  ],
+  "type": "STANDING"
+ },
+ {
+  "appointmentDate": "2024-01-17",
+  "code": "SKPG",
+  "compositionDate": "2024-01-26",
+  "dismissalDate": "2026-12-01",
+  "members": [
+   {
+    "club": "PiS",
+    "firstName": "Sebastian",
+    "id": 224,
+    "joinDate": "2024-01-26",
+    "lastFirstName": "Łukaszewicz Sebastian",
+    "lastName": "Łukaszewicz"
+   },
+   {
+    "club": "PiS",
+    "firstName": "Mariusz",
+    "id": 109,
+    "joinDate": "2024-01-26",
+    "lastFirstName": "Gosek Mariusz",
+    "lastName": "Gosek"
+   },
+   {
+    "club": "Konfederacja",
+    "firstName": "Przemysław",
+    "function": "zastępca przewodniczącego",
+    "id": 424,
+    "joinDate": "2024-01-26",
+    "lastFirstName": "Wipler Przemysław",
+    "lastName": "Wipler"
+   },
+   {
+    "club": "KO",
+    "firstName": "Mateusz",
+    "id": 21,
+    "joinDate": "2025-06-25",
+    "lastFirstName": "Bochenek Mateusz",
+    "lastName": "Bochenek"
+   }
+  ],
+  "name": "Komisja Śledcza do zbadania legalności, prawidłowości oraz celowości czynności operacyjno-rozpoznawczych podejmowanych m.in. z wykorzystaniem oprogramowania Pegasus przez członków Rady Ministrów, służby specjalne, Policję, organy kontroli skarbowej oraz celno-skarbowej, organy powołane do ścigania przestępstw i prokuraturę w okresie od dnia 16 listopada 2015 r. do dnia 20 listopada 2023 r.",
+  "nameGenitive": "Komisji Śledczej do zbadania legalności, prawidłowości oraz celowości czynności operacyjno-rozpoznawczych podejmowanych m.in. z wykorzystaniem oprogramowania Pegasus przez członków Rady Ministrów, służby specjalne, Policję, organy kontroli skarbowej oraz celno-skarbowej, organy powołane do ścigania przestępstw i prokuraturę w okresie od dnia 16 listopada 2015 r. do dnia 20 listopada 2023 r.",
+  "phone": "(22) 694-21-47",
+  "type": "INVESTIGATIVE",
+  "scope": ""
+ }
+]

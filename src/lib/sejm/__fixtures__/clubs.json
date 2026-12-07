@@ -1,0 +1,92 @@
+[
+ {
+  "email": "kp-ko@kluby.sejm.pl, bprasowe@koalicjaobywatelska.pl",
+  "fax": "(22) 694-26-36",
+  "id": "KO",
+  "members": [
+   {
+    "firstName": "Zbigniew",
+    "function": "przewodniczący",
+    "id": 173,
+    "joinDate": "2023-11-13",
+    "lastName": "Konwiński"
+   },
+   {
+    "firstName": "Marek",
+    "function": "wiceprzewodniczący",
+    "id": 352,
+    "joinDate": "2023-11-13",
+    "lastName": "Sowa"
+   },
+   {
+    "firstName": "Monika",
+    "function": "wiceprzewodnicząca",
+    "id": 313,
+    "joinDate": "2023-11-13",
+    "lastName": "Rosa"
+   }
+  ],
+  "membersCount": 154,
+  "name": "Klub Parlamentarny Koalicja Obywatelska - Platforma Obywatelska, Nowoczesna, Inicjatywa Polska, Zieloni",
+  "phone": ""
+ },
+ {
+  "email": "",
+  "fax": "(22) 694-15-34",
+  "id": "niez.",
+  "members": [
+   {
+    "firstName": "Paweł",
+    "id": 441,
+    "joinDate": "2026-02-18",
+    "lastName": "Zalewski"
+   },
+   {
+    "firstName": "Tomasz",
+    "id": 455,
+    "joinDate": "2025-08-06",
+    "lastName": "Zimoch"
+   },
+   {
+    "firstName": "Rafał",
+    "id": 171,
+    "joinDate": "2026-12-04",
+    "lastName": "Komarewicz"
+   }
+  ],
+  "membersCount": 9,
+  "name": "Posłowie niezrzeszeni",
+  "phone": ""
+ },
+ {
+  "email": "kp-pis@kluby.sejm.pl",
+  "fax": "(22) 694-26-11",
+  "id": "PiS",
+  "members": [
+   {
+    "firstName": "Mariusz",
+    "function": "przewodniczący",
+    "id": 20,
+    "joinDate": "2023-11-13",
+    "lastName": "Błaszczak"
+   },
+   {
+    "firstName": "Barbara",
+    "function": "wiceprzewodnicząca, sekretarz",
+    "id": 14,
+    "joinDate": "2023-11-13",
+    "lastName": "Bartuś"
+   },
+   {
+    "firstName": "Marek",
+    "function": "wiceprzewodniczący",
+    "id": 360,
+    "joinDate": "2023-11-13",
+    "lastName": "Suski"
+   }
+  ],
+  "membersCount": 147,
+  "name": "Klub Parlamentarny Prawo i Sprawiedliwość",
+  "phone": ""
+ }
+]
