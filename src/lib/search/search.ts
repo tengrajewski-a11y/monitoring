@@ -7,7 +7,7 @@
 import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import { prisma as defaultDb } from "../db";
 import { getEmbeddingProvider, toVectorLiteral, type EmbeddingProvider } from "./embeddings";
-import { makeSnippet } from "./highlight";
+import { highlightSegments, makeSnippet } from "./highlight";
 import { hasPositiveTerms, highlightStems, parseQuery, toTsQuery, type ParsedQuery } from "./query";
 import { reciprocalRankFusion } from "./rrf";
 import { ensureSearchSchema } from "./schema-sql";
@@ -38,6 +38,8 @@ export type SearchHit = {
   /** Tekst najlepszego fragmentu. */
   text: string;
   snippet: SnippetSegment[];
+  /** Tytuł podzielony na segmenty z podświetleniem trafień. */
+  titleSegments: SnippetSegment[];
   score: number;
   /** Pozycja w gałęzi FTS / wektorowej (1-based) najlepszego fragmentu; null = brak. */
   ftsRank: number | null;
@@ -196,6 +198,7 @@ function toHit(r: RankedChunk & { row: ChunkRow }, count: number, stems: string[
     chunkIndex: row.chunkIndex,
     text: row.text,
     snippet: makeSnippet(row.text || row.title, stems),
+    titleSegments: highlightSegments(row.title, stems),
     score: r.score,
     ftsRank: r.ftsRank,
     vectorRank: r.vectorRank,
