@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:og="http://ogp.me/ns#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:schema="http://schema.org/" xmlns:sioc="http://rdfs.org/sioc/ns#" xmlns:sioct="http://rdfs.org/sioc/types#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" version="2.0" xml:base="https://biznes.pap.pl/">
+  <channel>
+    <title>RSS</title>
+    <link>https://biznes.pap.pl/</link>
+    <description/>
+    <language>pl</language>
+    
+    <item>
+  <title>Resort energii czeka na decyzje prezes URE ws. taryf - ME</title>
+  <link>https://biznes.pap.pl/wiadomosci/firmy/resort-energii-czeka-na-decyzje-prezes-ure-ws-taryf-me</link>
+  <description>&lt;span property="schema:name" class="field field--name-title field--type-string field--label-hidden"&gt;Resort energii czeka na decyzje prezes URE ws. taryf - ME&lt;/span&gt;
+&lt;span rel="schema:author" class="field field--name-uid field--type-entity-reference field--label-hidden"&gt;&lt;span lang="" about="https://biznes.pap.pl/user/1" typeof="schema:Person" property="schema:name" datatype="" xml:lang=""&gt;admin&lt;/span&gt;&lt;/span&gt;
+&lt;span property="schema:dateCreated" content="2026-12-07T12:32:13+00:00" class="field field--name-created field--type-created field--label-hidden"&gt;pon., 12/07/2026 - 13:32&lt;/span&gt;
+
+
+</description>
+  <pubDate>Mon, 07 Dec 2026 12:32:13 +0000</pubDate>
+    <dc:creator>admin</dc:creator>
+    <guid isPermaLink="false">38042631 at https://biznes.pap.pl</guid>
+    </item>
+<item>
+  <title>TRAKCJA SA (61/2026) Nadzwyczajne Walne Zgromadzenie Spółki - Znaczący akcjonariusze</title>
+  <link>https://biznes.pap.pl/wiadomosci/firmy/trakcja-sa-612026-nadzwyczajne-walne-zgromadzenie-spolki-znaczacy-akcjonariusze</link>
+  <description>&lt;span property="schema:name" class="field field--name-title field--type-string field--label-hidden"&gt;TRAKCJA SA (61/2026) Nadzwyczajne Walne Zgromadzenie Spółki - Znaczący akcjonariusze&lt;/span&gt;
+&lt;span rel="schema:author" class="field field--name-uid field--type-entity-reference field--label-hidden"&gt;&lt;span lang="" about="https://biznes.pap.pl/user/1" typeof="schema:Person" property="schema:name" datatype="" xml:lang=""&gt;admin&lt;/span&gt;&lt;/span&gt;
+&lt;span property="schema:dateCreated" content="2026-12-07T12:32:03+00:00" class="field field--name-created field--type-created field--label-hidden"&gt;pon., 12/07/2026 - 13:32&lt;/span&gt;
+
+
+</description>
+  <pubDate>Mon, 07 Dec 2026 12:32:03 +0000</pubDate>
+    <dc:creator>admin</dc:creator>
+    <guid isPermaLink="false">38042630 at https://biznes.pap.pl</guid>
+    </item>
+<item>
+  <title>TRAKCJA SA (60/2026) Nadzwyczajne Walne Zgromadzenie - przerwa w obradach i uchwały podjęte do przerwy</title>
+  <link>https://biznes.pap.pl/wiadomosci/firmy/trakcja-sa-602026-nadzwyczajne-walne-zgromadzenie-przerwa-w-obradach-i-uchwaly</link>
+  <description>&lt;span property="schema:name" class="field field--name-title field--type-string field--label-hidden"&gt;TRAKCJA SA (60/2026) Nadzwyczajne Walne Zgromadzenie - przerwa w obradach i uchwały podjęte do przerwy&lt;/span&gt;
+&lt;span rel="schema:author" class="field field--name-uid field--type-entity-reference field--label-hidden"&gt;&lt;span lang="" about="https://biznes.pap.pl/user/1" typeof="schema:Person" property="schema:name" datatype="" xml:lang=""&gt;admin&lt;/span&gt;&lt;/span&gt;
+&lt;span property="schema:dateCreated" content="2026-12-07T12:30:01+00:00" class="field field--name-created field--type-created field--label-hidden"&gt;pon., 12/07/2026 - 13:30&lt;/span&gt;
+
+
+</description>
+  <pubDate>Mon, 07 Dec 2026 12:30:01 +0000</pubDate>
+    <dc:creator>admin</dc:creator>
+    <guid isPermaLink="false">38042539 at https://biznes.pap.pl</guid>
+    </item>
+
+  </channel>
+</rss>
