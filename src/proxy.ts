@@ -19,7 +19,8 @@ function isPublicPath(pathname: string): boolean {
 
 /** Route Handlery, które same uwierzytelniają żądania (sekret crona LUB sesja). */
 function isSelfAuthenticatingApi(pathname: string): boolean {
-  return pathname === "/api/ingest";
+  // /api/media/import — import wzmianek z narzędzi zewnętrznych (nagłówek x-import-secret).
+  return pathname === "/api/ingest" || pathname === "/api/media/import";
 }
 
 export async function proxy(request: NextRequest) {

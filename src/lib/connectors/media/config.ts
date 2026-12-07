@@ -13,7 +13,9 @@
  * zdrowie.pap.pl (nieaktualizowany od 2025), theparliamentmagazine.eu (404),
  * eureporter.co (403). Business Insider Polska, Puls Biznesu (pb.pl) i Euractiv odpowiadają
  * 200 dla curl, ale 403 dla klienta Node.js (blokada po odcisku TLS) — pokrywamy je przez
- * Google News `site:` (GOOGLE_NEWS_SITES).
+ * Google News `site:` (GOOGLE_NEWS_SITES). Onet, TVN24 i Medonet odpowiadały 200 przy
+ * pierwszym przebiegu, a 403 przy kolejnych (limit dla klientów Node.js) — Onet i TVN24
+ * również przez Google News `site:`.
  */
 
 export type FeedRegion = "pl" | "eu";
@@ -52,8 +54,6 @@ export const RSS_FEEDS: FeedConfig[] = [
   { id: "money", name: "money.pl", url: "https://www.money.pl/rss/rss.xml", domains: [], filter: true },
   { id: "forbes", name: "Forbes Polska", url: "https://www.forbes.pl/.feed", domains: [], filter: true },
   { id: "interia-biznes", name: "Interia Biznes", url: "https://biznes.interia.pl/feed", domains: [], filter: true },
-  { id: "onet", name: "Onet Wiadomości", url: "https://wiadomosci.onet.pl/.feed", domains: [], filter: true },
-  { id: "tvn24", name: "TVN24", url: "https://tvn24.pl/najnowsze.xml", domains: [], filter: true },
   { id: "polsatnews", name: "Polsat News", url: "https://www.polsatnews.pl/rss/wszystkie.xml", domains: [], filter: true },
   { id: "rmf24", name: "RMF24", url: "https://www.rmf24.pl/feed", domains: [], filter: true },
   { id: "oko-press", name: "OKO.press", url: "https://oko.press/feed", domains: [], filter: true },
@@ -66,7 +66,6 @@ export const RSS_FEEDS: FeedConfig[] = [
   { id: "energetyka24", name: "Energetyka24", url: "https://energetyka24.com/_rss", domains: [ENERGIA], filter: false },
   // --- Zdrowie i farmacja ---
   { id: "rynekzdrowia", name: "Rynek Zdrowia", url: "https://www.rynekzdrowia.pl/Kanal/all.xml", domains: [ZDROWIE], filter: false },
-  { id: "medonet", name: "Medonet", url: "https://www.medonet.pl/.feed", domains: [ZDROWIE], filter: true },
   // --- Cyfryzacja i telekomunikacja ---
   { id: "telko", name: "Telko.in", url: "https://www.telko.in/rss", domains: [CYFRA], filter: false },
   { id: "cyberdefence24", name: "CyberDefence24", url: "https://cyberdefence24.pl/_rss", domains: [CYFRA], filter: false },
@@ -96,6 +95,8 @@ export const GOOGLE_NEWS_SITES: { site: string; name: string; region: FeedRegion
   { site: "bankier.pl", name: "Bankier.pl", region: "pl" },
   { site: "pb.pl", name: "Puls Biznesu", region: "pl" },
   { site: "businessinsider.com.pl", name: "Business Insider Polska", region: "pl" },
+  { site: "tvn24.pl", name: "TVN24", region: "pl" },
+  { site: "onet.pl", name: "Onet", region: "pl" },
   { site: "politico.eu", name: "Politico Europe", region: "eu" },
   { site: "euractiv.com", name: "Euractiv", region: "eu" },
 ];
