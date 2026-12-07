@@ -206,7 +206,8 @@ export async function getCommitteeByCode(viewer: Viewer, code: string) {
   const committee = await prisma.committee.findUnique({
     where: { code },
     include: {
-      sittings: { orderBy: [{ date: "desc" }, { number: "desc" }] },
+      // Pełny oficjalny zapis (recordText) jest duży — strona komisji linkuje do /sejm/komisje/[code]/[num].
+      sittings: { orderBy: [{ date: "desc" }, { number: "desc" }], omit: { recordText: true } },
     },
   });
   if (!committee) return null;

@@ -150,12 +150,17 @@ export function daysInWindow(dates: Date[], from: Date, to: Date): Date[] {
   return dates.filter((d) => d.getTime() >= from.getTime() && d.getTime() <= to.getTime());
 }
 
-/** Zakres dat, dla których pobieramy listy posiedzeń komisji. */
-export function committeeListWindow(today: Date, sinceDays: number, lastSuccess: Date | null): { from: Date; to: Date } {
+/**
+ * Dni, dla których pobieramy listy posiedzeń komisji: całe okno `sinceDays`,
+ * z pominięciem dni już „pokrytych” (mamy z nich posiedzenia z naszego importu),
+ * które były co najmniej 3 dni przed ostatnim udanym importem — ich lista się już nie zmienia.
+ */
+export function committeeListDays(today: Date, sinceDays: number, lastSuccess: Date | null, coveredDays: Set<string>): Date[] {
   const windowStart = new Date(today.getTime() - sinceDays * DAY_MS);
-  if (!lastSuccess) return { from: windowStart, to: today };
-  const incremental = new Date(Date.UTC(lastSuccess.getUTCFullYear(), lastSuccess.getUTCMonth(), lastSuccess.getUTCDate()) - 3 * DAY_MS);
-  return { from: incremental > windowStart ? incremental : windowStart, to: today };
+  const all = eachDay(windowStart, today);
+  if (!lastSuccess) return all;
+  const stableBefore = Date.UTC(lastSuccess.getUTCFullYear(), lastSuccess.getUTCMonth(), lastSuccess.getUTCDate()) - 3 * DAY_MS;
+  return all.filter((d) => d.getTime() >= stableBefore || !coveredDays.has(formatDay(d)));
 }
 
 // --- Indeks pełnotekstowy ----------------------------------------------------------
@@ -181,11 +186,18 @@ export async function backfillSearchVectors(limit = 2000): Promise<number> {
 // --- Etap 1: posłowie, kluby, komisje i ich składy ----------------------------------
 
 async function ingestPeople(client: SejmClient, term: number, now: Date, summary: SejmIngestSummary) {
-  const [rawClubs, rawMps, rawCommittees] = await Promise.all([
-    client.getJson<RawClub[]>("/clubs"),
-    client.getJson<RawMp[]>("/MP"),
-    client.getJson<RawCommittee[]>("/committees"),
-  ]);
+  // Każda lista osobno — awaria jednego endpointu (API Sejmu bywa chwilowo 503) nie blokuje pozostałych.
+  const safe = async <T,>(label: string, path: string): Promise<T | null> => {
+    try {
+      return await client.getJson<T>(path);
+    } catch (err) {
+      summary.errors.push(`${label}: ${errMessage(err)}`);
+      return null;
+    }
+  };
+  const rawClubs = await safe<RawClub[]>("Kluby", "/clubs");
+  const rawMps = await safe<RawMp[]>("Posłowie", "/MP");
+  const rawCommittees = await safe<RawCommittee[]>("Komisje", "/committees");
 
   for (const club of (rawClubs ?? []).map(mapClub)) {
     if (!club) continue;
@@ -380,8 +392,15 @@ async function ingestCommitteeSittings(
   const committees = await prisma.committee.findMany({ select: { id: true, code: true } });
   const committeeIdByCode = new Map(committees.map((c) => [c.code, c.id]));
 
-  const { from, to } = committeeListWindow(today, opts.sinceDays, opts.lastSuccess);
-  const lists = await mapLimit(eachDay(from, to), concurrency, async (d) => {
+  const windowStart = new Date(today.getTime() - opts.sinceDays * DAY_MS);
+  const covered = await prisma.committeeSitting.findMany({
+    where: { date: { gte: windowStart }, status: { not: null } },
+    select: { date: true },
+    distinct: ["date"],
+  });
+  const coveredDays = new Set(covered.filter((c) => c.date).map((c) => formatDay(c.date!)));
+  const days = committeeListDays(today, opts.sinceDays, opts.lastSuccess, coveredDays);
+  const lists = await mapLimit(days, concurrency, async (d) => {
     try {
       return (await client.getJson<RawCommitteeSitting[]>(`/committees/sittings/${formatDay(d)}`)) ?? [];
     } catch (err) {
@@ -507,49 +526,53 @@ async function runIngest(options: SejmIngestOptions): Promise<SejmIngestSummary>
     select: { startedAt: true },
   });
 
-  let fatal: string | null = null;
-  try {
-    if (options.people !== false) {
-      log("Posłowie, kluby i składy komisji…");
-      await ingestPeople(client, term, now, summary);
+  // Etapy niezależne: błąd jednego (np. chwilowa niedostępność API) nie przerywa kolejnych.
+  const failedStages: string[] = [];
+  const stage = async (name: string, enabled: boolean, fn: () => Promise<void>) => {
+    if (!enabled) return;
+    log(`${name}…`);
+    try {
+      await fn();
+    } catch (err) {
+      failedStages.push(name);
+      summary.errors.unshift(`Etap „${name}” przerwany: ${errMessage(err)}`);
     }
-    if (options.plenary !== false) {
-      log(`Posiedzenia plenarne (ostatnie ${sinceDays} dni)…`);
-      await ingestPlenary(client, { term, today, sinceDays, concurrency, maxFetches, now }, summary);
-    }
-    if (options.committees !== false) {
-      log(`Posiedzenia komisji i oficjalne zapisy (zapisy: ostatnie ${recordWindowDays} dni)…`);
-      await ingestCommitteeSittings(
-        client,
-        { term, today, sinceDays, recordWindowDays, concurrency, maxFetches, now, lastSuccess: lastSuccess?.startedAt ?? null },
-        summary,
-      );
-    }
+  };
+
+  await stage("Posłowie, kluby i składy komisji", options.people !== false, () => ingestPeople(client, term, now, summary));
+  await stage(`Posiedzenia plenarne (ostatnie ${sinceDays} dni)`, options.plenary !== false, () =>
+    ingestPlenary(client, { term, today, sinceDays, concurrency, maxFetches, now }, summary),
+  );
+  await stage(`Posiedzenia komisji i oficjalne zapisy (zapisy: ostatnie ${recordWindowDays} dni)`, options.committees !== false, () =>
+    ingestCommitteeSittings(
+      client,
+      { term, today, sinceDays, recordWindowDays, concurrency, maxFetches, now, lastSuccess: lastSuccess?.startedAt ?? null },
+      summary,
+    ),
+  );
+  await stage("Uzupełnianie indeksu pełnotekstowego", true, async () => {
     summary.searchVectorsBackfilled = await backfillSearchVectors();
-  } catch (err) {
-    fatal = errMessage(err);
-  }
+  });
 
   summary.requests = client.requestCount;
   summary.durationMs = Date.now() - started;
 
-  const errorParts = [fatal, ...summary.errors.slice(0, 20)].filter(Boolean);
+  const errorParts = summary.errors.slice(0, 20);
   await prisma.ingestionLog.create({
     data: {
       source: "SEJM",
       connector: SEJM_CONNECTOR,
       startedAt: new Date(started),
       finishedAt: new Date(),
-      status: fatal ? "error" : "success",
+      status: failedStages.length ? "error" : "success",
       itemsFound: summary.statementsListed + summary.committeeRecordsChecked,
       itemsNew: summary.statementsNew + summary.committeeRecordsNew,
       itemsUpdated: Math.max(0, summary.statementsFetched - summary.statementsNew),
       errorMessage: errorParts.length
-        ? `${summary.errors.length + (fatal ? 1 : 0)} błędów: ${errorParts.join(" | ")}`.slice(0, 4000)
+        ? `${summary.errors.length} błędów: ${errorParts.join(" | ")}`.slice(0, 4000)
         : null,
     },
   });
 
-  if (fatal) throw new Error(`Import Sejmu przerwany: ${fatal}`);
   return summary;
 }

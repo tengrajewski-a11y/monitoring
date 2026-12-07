@@ -92,6 +92,14 @@ export default async function KomisjaDetailPage({
                   Zobacz transmisję/nagranie ↗
                 </a>
               )}
+              {sitting.recordFetchedAt && (
+                <Link
+                  href={`/sejm/komisje/${committee.code}/${sitting.number}`}
+                  className="mt-3 ml-4 inline-block text-sm font-medium text-foreground hover:underline"
+                >
+                  Oficjalny zapis posiedzenia (Sejm) →
+                </Link>
+              )}
               {canEditTranscript ? (
                 <TranscriptPanel
                   sittingId={sitting.id}

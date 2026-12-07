@@ -36,8 +36,8 @@ export function createSejmClient(options: SejmClientOptions = {}) {
   const term = options.term ?? 10;
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
   const timeoutMs = options.timeoutMs ?? 30_000;
-  const retries = options.retries ?? 3;
-  const retryDelayMs = options.retryDelayMs ?? 750;
+  const retries = options.retries ?? 4;
+  const retryDelayMs = options.retryDelayMs ?? 1000;
   let requests = 0;
 
   /** GET z ponowieniami. 404 → null (zasób jeszcze nie istnieje, np. zapis komisji). */
