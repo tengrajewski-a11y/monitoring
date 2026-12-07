@@ -2,20 +2,22 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { LoginForm } from "@/components/LoginForm";
 import { Logo } from "@/components/Logo";
+import { sanitizeNextPath } from "@/lib/safe-redirect";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ next?: string }>;
+type SearchParams = Promise<{ next?: string | string[] }>;
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
-  const user = await getCurrentUser();
-  if (user) redirect("/");
-
   const sp = await searchParams;
+  const next = sanitizeNextPath(sp.next);
+
+  const user = await getCurrentUser();
+  if (user) redirect(next);
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center px-4">
@@ -29,7 +31,7 @@ export default async function LoginPage({
             Dostęp tylko dla zespołu Trinity Trust.
           </p>
           <div className="mt-6">
-            <LoginForm next={sp.next ?? "/"} />
+            <LoginForm next={next} />
           </div>
         </div>
       </div>
