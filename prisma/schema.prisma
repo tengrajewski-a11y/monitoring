@@ -229,3 +229,105 @@ model CommitteeSitting {
   @@unique([committeeId, number])
   @@index([date])
 }
+
+// --- Inteligencja: wyszukiwanie kontekstowe + AI (ekspert E) ----------------
+//
+// Indeks wyszukiwania jest GENERYCZNY: każdy rodzaj danych (pozycje monitoringu,
+// posiedzenia komisji, wypowiedzi z posiedzeń Sejmu, media, social media...) trafia
+// tu przez `indexDocument()` z src/lib/search/indexer.ts. Kolumny `tsv` i
+// `embedding` są utrzymywane surowym SQL (Prisma nie zna typów tsvector/vector);
+// indeksy GIN/HNSW zakłada `ensureSearchSchema()` (src/lib/search/schema-sql.ts).
+
+/// Fragment (chunk) zindeksowanego dokumentu — jednostka wyszukiwania hybrydowego.
+model SearchChunk {
+  id             String    @id @default(cuid())
+  /// Rodzaj rekordu źródłowego: "item" | "sitting" | "statement" | ... (adapter)
+  kind           String
+  /// Id rekordu źródłowego (np. MonitoringItem.id)
+  refId          String
+  chunkIndex     Int
+  /// Typ prezentowany użytkownikowi: ustawa, projekt, rozporzadzenie, ue, posiedzenie, wypowiedz, artykul, post, inne
+  docType        String
+  /// Źródło/kanał (SEJM, RCL, EUR_LEX, MEDIA, SOCIAL, KOMISJE...)
+  source         String?
+  title          String
+  text           String
+  /// Link w aplikacji (np. /monitoring/abc) albo zewnętrzny
+  url            String
+  date           DateTime?
+  domainIds      String[]
+  /// Widoczność: "domain" (klient widzi, gdy dziedziny się pokrywają), "public" (każdy zalogowany), "staff" (tylko zespół)
+  visibility     String    @default("domain")
+  meta           Json?
+  /// tsvector ('simple' + unaccent), tytuł z wagą A — utrzymywany przez indexer
+  tsv            Unsupported("tsvector")?
+  /// Wektor osadzenia (wymiar zależy od dostawcy — patrz embeddingDims/embeddingModel)
+  embedding      Unsupported("vector")?
+  embeddingDims  Int?
+  embeddingModel String?
+  createdAt      DateTime  @default(now())
+
+  @@unique([kind, refId, chunkIndex])
+  @@index([kind, refId])
+  @@index([docType])
+  @@index([date])
+  @@index([domainIds], type: Gin)
+  @@index([tsv], type: Gin)
+}
+
+/// Stan indeksu dla rekordu źródłowego (indeksowanie przyrostowe po hashu treści).
+model SearchDocument {
+  id             String   @id @default(cuid())
+  kind           String
+  refId          String
+  hash           String
+  chunkCount     Int
+  embeddingModel String?
+  indexedAt      DateTime @default(now())
+
+  @@unique([kind, refId])
+}
+
+/// Wygenerowany brief AI (tylko zespół agencji).
+model Brief {
+  id          String   @id @default(cuid())
+  title       String
+  /// "domain" | "client"
+  scopeType   String
+  domainId    String?
+  clientId    String?
+  periodFrom  DateTime
+  periodTo    DateTime
+  /// Treść briefu (JSON: sekcje z punktami i numerami źródeł)
+  content     Json
+  /// Lista źródeł [{ n, kind, refId, title, url, date, docType }]
+  sources     Json
+  model       String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([domainId])
+  @@index([clientId])
+}
+
+/// Log użycia modeli AI (koszty, limity per użytkownik).
+model AiUsage {
+  id                  String   @id @default(cuid())
+  userId              String?
+  /// "answer" | "brief" | "impact"
+  feature             String
+  model               String
+  inputTokens         Int      @default(0)
+  outputTokens        Int      @default(0)
+  cacheReadTokens     Int      @default(0)
+  cacheCreationTokens Int      @default(0)
+  durationMs          Int      @default(0)
+  /// "ok" | "error" | "refusal" | "max_tokens" | "unavailable"
+  status              String
+  error               String?
+  createdAt           DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
