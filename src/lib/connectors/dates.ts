@@ -85,3 +85,23 @@ export function formatDatePL(date?: Date): string {
 export function dayKey(date?: Date | null): string {
   return date ? date.toISOString().slice(0, 10) : "";
 }
+
+const POLISH_MONTHS: Record<string, number> = {
+  stycznia: 1, styczeń: 1, lutego: 2, luty: 2, marca: 3, marzec: 3, kwietnia: 4, kwiecień: 4,
+  maja: 5, maj: 5, czerwca: 6, czerwiec: 6, lipca: 7, lipiec: 7, sierpnia: 8, sierpień: 8,
+  września: 9, wrzesień: 9, października: 10, październik: 10, listopada: 11, listopad: 11,
+  grudnia: 12, grudzień: 12,
+};
+
+/** Pierwsza data słowna w tekście („przyjęła 24 czerwca 2025 r.”) → północ UTC tego dnia. */
+export function findPolishLongDate(text?: string | null): Date | undefined {
+  if (!text) return undefined;
+  const re = /(\d{1,2})\s+(\p{L}+)\s+(\d{4})/gu;
+  for (const m of text.matchAll(re)) {
+    const month = POLISH_MONTHS[m[2].toLocaleLowerCase("pl-PL")];
+    if (!month) continue;
+    const date = new Date(Date.UTC(Number(m[3]), month - 1, Number(m[1])));
+    if (!Number.isNaN(date.getTime())) return date;
+  }
+  return undefined;
+}
