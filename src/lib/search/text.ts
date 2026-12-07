@@ -91,7 +91,7 @@ export const STOPWORDS = new Set(
 const SUFFIXES = [
   "osciami", "osciach", "owania", "owanie", "owaniu", "aniami", "eniami", "osci", "ania", "anie", "aniu",
   "enia", "enie", "eniu", "ami", "ach", "owie", "owi", "ego", "emu", "ych", "ymi", "ich", "imi", "iej",
-  "ej", "om", "ow", "ie", "a", "e", "i", "y", "o", "u",
+  "ej", "om", "ow", "ii", "ia", "io", "iu", "ie", "a", "e", "i", "y", "o", "u",
 ];
 
 /** Minimalna długość rdzenia po obcięciu końcówki. */
@@ -106,6 +106,27 @@ export function stemPl(folded: string): string {
     }
   }
   return folded;
+}
+
+/**
+ * Rdzenie krótsze niż 4 znaki („lek”, „gaz”, „oze”) dopasowane prefiksowo łapałyby
+ * zbyt wiele („lek” → „lekarz”), więc dla nich dopuszczamy tylko formy
+ * rdzeń + typowa końcówka fleksyjna.
+ */
+export const SHORT_STEM_MAX = 3;
+export const SHORT_STEM_ENDINGS = [
+  "", "a", "u", "i", "y", "e", "o", "ow", "om", "ami", "ach", "em", "iem", "owi", "ie", "ii", "ia", "io", "iu",
+];
+
+export function isShortStem(stem: string): boolean {
+  return stem.length <= SHORT_STEM_MAX;
+}
+
+/** Czy słowo (po `foldWord`) pasuje do rdzenia — ta sama reguła co zapytanie tsquery. */
+export function matchesStem(foldedWord: string, stem: string): boolean {
+  if (!stem) return false;
+  if (isShortStem(stem)) return SHORT_STEM_ENDINGS.some((e) => foldedWord === stem + e);
+  return foldedWord.startsWith(stem);
 }
 
 /** Dzieli tekst na słowa (litery/cyfry Unicode). */

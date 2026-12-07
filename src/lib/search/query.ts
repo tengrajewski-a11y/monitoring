@@ -8,7 +8,7 @@
  * Tokeny są normalizowane tak samo jak indeks: małe litery, bez diakrytyków.
  * Wynikowy string zawiera wyłącznie [a-z0-9] i operatory — bezpieczny dla to_tsquery.
  */
-import { STOPWORDS, foldWord, stemPl, tokenize } from "./text";
+import { SHORT_STEM_ENDINGS, STOPWORDS, foldWord, isShortStem, stemPl, tokenize } from "./text";
 
 export const MAX_QUERY_TERMS = 12;
 export const MAX_QUERY_LENGTH = 500;
@@ -83,11 +83,14 @@ export function highlightStems(q: ParsedQuery): string[] {
  */
 export function toTsQuery(q: ParsedQuery, mode: "and" | "or" = "and"): string | null {
   if (!hasPositiveTerms(q)) return null;
-  const positive = [
-    ...q.terms.map((t) => `${t}:*`),
-    ...q.phrases.map((p) => `(${p.map((t) => `${t}:*`).join(" <-> ")})`),
-  ];
+  const positive = [...q.terms.map(termExpr), ...q.phrases.map((p) => `(${p.map(termExpr).join(" <-> ")})`)];
   const joined = positive.length > 1 ? `(${positive.join(mode === "and" ? " & " : " | ")})` : positive[0];
   if (q.excluded.length === 0) return joined;
-  return [joined, ...q.excluded.map((t) => `!${t}:*`)].join(" & ");
+  return [joined, ...q.excluded.map((t) => `!${termExpr(t)}`)].join(" & ");
+}
+
+/** Rdzeń → wyrażenie tsquery: prefiks dla rdzeni ≥ 4 znaków, lista form dla krótkich. */
+export function termExpr(stem: string): string {
+  if (!isShortStem(stem)) return `${stem}:*`;
+  return `(${SHORT_STEM_ENDINGS.map((e) => stem + e).join(" | ")})`;
 }

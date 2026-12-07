@@ -3,14 +3,14 @@
  * więc renderowanie w React jest odporne na XSS z treści źródeł.
  */
 import type { SnippetSegment } from "./types";
-import { foldWord } from "./text";
+import { foldWord, matchesStem } from "./text";
 
 export const DEFAULT_SNIPPET_LENGTH = 280;
 
 function isHit(word: string, stems: readonly string[]): boolean {
   if (stems.length === 0) return false;
   const folded = foldWord(word);
-  return stems.some((s) => s.length > 0 && folded.startsWith(s));
+  return stems.some((s) => matchesStem(folded, s));
 }
 
 /** Dzieli tekst na segmenty: słowa pasujące do rdzeni oznaczone `hit: true`. */
