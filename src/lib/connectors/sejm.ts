@@ -1,179 +1,560 @@
-import type { ConnectorResult, NormalizedItem } from "../types";
+import type {
+  ConnectorOptions,
+  ConnectorResult,
+  NormalizedEvent,
+  NormalizedItem,
+  NormalizedItemKind,
+  NormalizedItemStatus,
+} from "../types";
 import { classifyTextToDomainSlugs } from "../domains";
+import { HttpError, envInt, errorMessage, fetchJson, mapWithConcurrency } from "./http";
+import { dayKey, formatDatePL, parseDateOnly, parseWarsawDateTime, toWarsawLocalIso } from "./dates";
+import { capitalizeFirst, cleanText } from "./text";
 
 /**
- * Konektor do oficjalnego API Sejmu RP (https://api.sejm.gov.pl/).
+ * Konektor do oficjalnego API Sejmu RP (https://api.sejm.gov.pl/, specyfikacja:
+ * /sejm/openapi/ i /eli/openapi/).
  *
  * Wykorzystywane endpointy:
- *  - GET /sejm/term{term}/processes        — lista procesów legislacyjnych (druki, projekty ustaw)
- *  - GET /eli/acts/DU/{year}                — akty ogłoszone w Dzienniku Ustaw (System Informacji Prawnej ELI)
- *  - GET /eli/acts/MP/{year}                — akty ogłoszone w Monitorze Polskim (uchwały, obwieszczenia, zarządzenia)
+ *  - GET /sejm/term                              — bieżąca kadencja (`current: true`)
+ *  - GET /sejm/term{t}/processes?limit=&offset=  — lista procesów (nagłówki; parametr
+ *                                                  `modifiedSince` przy imporcie przyrostowym)
+ *  - GET /sejm/term{t}/processes/{num}           — szczegóły procesu z drzewem etapów (`stages`)
+ *  - GET /eli/acts/{DU|MP}/{rok}                 — akty ogłoszone w Dz.U. / M.P. (obiekt `{items}`)
  *
- * Uwaga: dokładny kształt pól odpowiedzi API bywa aktualizowany przez Kancelarię Sejmu.
- * Parsowanie poniżej jest maksymalnie defensywne (opcjonalne pola, wiele wariantów nazw),
- * a w razie niepowodzenia sieciowego/parsowania konektor zwraca dane przykładowe
- * (isFallback: true), żeby aplikacja zawsze pokazywała spójny widok.
+ * Tryby:
+ *  - pełny (brak `since`): wszystkie śledzone procesy kadencji (projekty ustaw, uchwał,
+ *    informacje rządowe); szczegóły (etapy) tylko dla procesów otwartych, zmienionych
+ *    w ostatnich SEJM_DETAILS_DAYS dniach lub zamkniętych bez uchwalenia; akty ELI
+ *    z bieżącego i poprzednich lat (SEJM_ELI_YEARS),
+ *  - przyrostowy (`since`): tylko procesy/akty zmienione od `since` (z zapasem),
+ *    szczegóły dla każdego zmienionego procesu.
+ *
+ * Gdy oba strumienie (procesy i akty) zawiodą, konektor zwraca dane przykładowe
+ * (isFallback: true). Częściowa awaria daje dane na żywo + errorMessage.
  */
 
 const API_BASE = "https://api.sejm.gov.pl";
-const CURRENT_TERM = 10;
+export const DEFAULT_SEJM_TERM = 10;
+const SEJM_CONCURRENCY = 4;
+/** Zapas czasu dla importu przyrostowego (strefy czasowe, opóźnienia indeksowania API). */
+const SINCE_MARGIN_MS = 36 * 3_600_000;
 
-type RawProcess = {
+/* ------------------------------------------------------------------------ */
+/* Typy surowych odpowiedzi                                                  */
+/* ------------------------------------------------------------------------ */
+
+export type RawLink = { href?: string; rel?: string };
+
+export type RawProcessHeader = {
+  term?: number;
   number?: string | number;
   title?: string;
+  titleFinal?: string;
   description?: string;
   documentDate?: string;
   processStartDate?: string;
   changeDate?: string;
-  comments?: string;
-  UE?: boolean;
-  principle?: string;
-  urgencyStatus?: string;
-  processTypeDesc?: string;
-  stages?: Array<{ stageName?: string; date?: string }>;
-};
-
-type RawEliAct = {
+  closureDate?: string;
+  documentType?: string;
+  documentTypeEnum?: string;
+  UE?: string;
   ELI?: string;
   address?: string;
-  title?: string;
-  type?: string;
-  announcementDate?: string;
-  promulgation?: string;
-  status?: string;
+  displayAddress?: string;
+  passed?: boolean;
+  urgencyStatus?: string;
+  comments?: string;
+  links?: RawLink[];
+};
+
+export type RawProcessStage = {
+  stageName?: string;
+  stageType?: string;
+  date?: string;
+  children?: RawProcessStage[];
+  decision?: string;
+  comment?: string;
+  position?: string;
+  printNumber?: string;
+  organ?: string;
+  committeeCode?: string;
+  sittingNum?: number;
+};
+
+export type RawProcessDetails = RawProcessHeader & {
+  stages?: RawProcessStage[];
+  rclNum?: string;
+  rclLink?: string;
+};
+
+export type RawEliAct = {
+  ELI?: string;
+  address?: string;
   publisher?: string;
   year?: number;
   pos?: number;
+  title?: string;
+  type?: string;
+  status?: string;
+  displayAddress?: string;
+  announcementDate?: string;
+  promulgation?: string;
+  changeDate?: string;
+  textPDF?: boolean;
+  textHTML?: boolean;
   keywords?: string[];
 };
 
-function deriveStatusFromProcess(p: RawProcess): NormalizedItem["status"] {
-  const text = `${p.comments ?? ""} ${p.stages?.at(-1)?.stageName ?? ""}`.toLowerCase();
-  if (text.includes("odrzuc")) return "ODRZUCONY";
-  if (text.includes("wycof")) return "WYCOFANY";
-  if (text.includes("uchwalon") || text.includes("podpisan") || text.includes("ogłoszon"))
-    return "PRZYJETY";
-  if (p.stages && p.stages.length > 0) return "W_TOKU";
-  return "NOWY";
+export type RawEliList = { items?: RawEliAct[]; count?: number; totalCount?: number } | RawEliAct[];
+
+/* ------------------------------------------------------------------------ */
+/* Procesy legislacyjne — mapowanie                                          */
+/* ------------------------------------------------------------------------ */
+
+/** Typy dokumentów, które śledzimy (pomijamy listy kandydatów, wnioski personalne itp.). */
+const TRACKED_DOCUMENT_TYPES = new Set(["projekt ustawy", "projekt uchwały", "informacja rządowa"]);
+
+export function isTrackedProcess(p: RawProcessHeader): boolean {
+  if (p.documentTypeEnum === "BILL" || p.documentTypeEnum === "DRAFT_RESOLUTION") return true;
+  return TRACKED_DOCUMENT_TYPES.has((p.documentType ?? "").trim().toLowerCase());
 }
 
-function mapProcess(p: RawProcess): NormalizedItem | null {
-  const number = p.number != null ? String(p.number) : undefined;
-  const title = p.title || p.description;
+const INITIATORS: Array<[RegExp, string]> = [
+  [/^rządow/i, "projekt rządowy"],
+  [/^poselsk/i, "projekt poselski"],
+  [/^senack/i, "projekt senacki"],
+  [/^obywatelsk/i, "projekt obywatelski"],
+  [/^komisyjn/i, "projekt komisyjny"],
+  [/^prezydenck/i, "projekt prezydencki"],
+  [/prezydium sejmu/i, "projekt Prezydium Sejmu"],
+];
+
+function processInstitution(p: RawProcessHeader): string {
+  const title = p.title ?? "";
+  const initiator =
+    INITIATORS.find(([re]) => re.test(title))?.[1] ??
+    ((p.documentType ?? "").toLowerCase() === "informacja rządowa" ? "informacja rządowa" : undefined);
+  return initiator ? `Sejm RP (${initiator})` : "Sejm RP";
+}
+
+function stageDate(s: RawProcessStage): string | undefined {
+  if (s.date) return s.date;
+  const childDates = (s.children ?? []).map(stageDate).filter((d): d is string => Boolean(d));
+  return childDates.sort().at(-1);
+}
+
+function stageLabel(s: RawProcessStage): string {
+  const name = cleanText(s.stageName) ?? "Etap procesu";
+  const detail = cleanText(s.decision) ?? cleanText(s.position) ?? cleanText(s.organ);
+  return detail ? `${name}: ${detail}` : name;
+}
+
+function withDate(label: string, date?: string): string {
+  const parsed = parseDateOnly(date);
+  return parsed ? `${label} (${formatDatePL(parsed)})` : label;
+}
+
+function findEnd(stages?: RawProcessStage[]): RawProcessStage | undefined {
+  return stages?.find((s) => s.stageType === "End");
+}
+
+/** Status pozycji na podstawie nagłówka procesu i (opcjonalnie) jego etapów. */
+export function deriveProcessStatus(
+  p: RawProcessHeader,
+  stages?: RawProcessStage[],
+): NormalizedItemStatus {
+  const endName = (findEnd(stages)?.stageName ?? "").trim().toLowerCase();
+  if (endName.startsWith("wycofan")) return "WYCOFANY";
+  if (endName.startsWith("odrzuc") || endName.startsWith("nie uchwal")) return "ODRZUCONY";
+  if (p.passed || endName.startsWith("uchwal")) return p.ELI ? "OPUBLIKOWANY" : "PRZYJETY";
+  if (p.closureDate) return "NIEZNANY";
+  if (!stages) return "W_TOKU";
+  const steps = stages.filter((s) => s.stageType !== "End");
+  return steps.length <= 1 ? "NOWY" : "W_TOKU";
+}
+
+/** Opis bieżącego etapu, np. „II czytanie na posiedzeniu Sejmu: … (04.12.2026)”. */
+export function describeCurrentStage(
+  p: RawProcessHeader,
+  stages?: RawProcessStage[],
+): string | undefined {
+  if (p.ELI && p.displayAddress) return `Opublikowano: ${p.displayAddress}`;
+  const end = findEnd(stages);
+  if (end && !/^uchwal/i.test(end.stageName ?? "")) {
+    return withDate(cleanText(end.stageName) ?? "Zakończono", end.date ?? p.closureDate);
+  }
+  const last = stages?.filter((s) => s.stageType !== "End").at(-1);
+  if (!last) return undefined;
+  return withDate(stageLabel(last), stageDate(last));
+}
+
+/** Historia etapów procesu → zdarzenia (etapy główne + sprawozdania komisji, wysłuchania). */
+export function processEvents(p: RawProcessHeader, stages: RawProcessStage[]): NormalizedEvent[] {
+  const events: NormalizedEvent[] = [];
+  for (const s of stages) {
+    if (s.stageType === "End") {
+      events.push({
+        label: `Zakończenie procesu: ${cleanText(s.stageName) ?? "—"}`,
+        date: parseDateOnly(s.date ?? p.closureDate),
+      });
+      continue;
+    }
+    events.push({ label: stageLabel(s), date: parseDateOnly(stageDate(s)) });
+    for (const c of s.children ?? []) {
+      if (c.stageType === "CommitteeReport" || c.stageType === "PublicHearing") {
+        const name = cleanText(c.stageName) ?? "Sprawozdanie";
+        events.push({
+          label: c.printNumber ? `${name} (druk nr ${c.printNumber})` : name,
+          date: parseDateOnly(c.date),
+        });
+      }
+    }
+  }
+  return dedupeEvents(events);
+}
+
+export function dedupeEvents(events: NormalizedEvent[]): NormalizedEvent[] {
+  const seen = new Set<string>();
+  return events.filter((e) => {
+    const key = `${e.label}|${dayKey(e.date)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function processKind(p: RawProcessHeader): NormalizedItemKind {
+  if (p.documentTypeEnum === "BILL" || p.documentTypeEnum === "DRAFT_RESOLUTION") return "PROJEKT";
+  const type = (p.documentType ?? "").toLowerCase();
+  return type.startsWith("projekt") ? "PROJEKT" : "INNE";
+}
+
+/**
+ * Mapuje proces legislacyjny. Bez `details` pozycja jest oznaczana jako `partial`
+ * (status/etap wyliczone tylko z nagłówka — ingest nie nadpisze nimi bogatszych danych).
+ */
+export function mapProcess(
+  header: RawProcessHeader,
+  term: number,
+  details?: RawProcessDetails,
+): NormalizedItem | null {
+  const p: RawProcessDetails = details ? { ...header, ...details } : header;
+  const number = p.number != null ? String(p.number).trim() : "";
+  const title = cleanText(p.title);
   if (!number || !title) return null;
 
-  const lastStage = p.stages?.at(-1);
-  const classifyText = `${title} ${p.description ?? ""} ${p.comments ?? ""}`;
+  const stages = details?.stages;
+  const description = cleanText(p.description);
+  const summary = [
+    description ? capitalizeFirst(description) : undefined,
+    p.UE === "ENFORCEMENT" || p.UE === "ADAPTATION" ? "Projekt wykonuje prawo Unii Europejskiej." : undefined,
+    p.urgencyStatus === "URGENT" ? "Projekt pilny." : undefined,
+    details?.rclNum ? `Numer projektu rządowego (RCL): ${details.rclNum}.` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const eliLink = p.links?.find((l) => l.rel === "eli")?.href;
 
   return {
-    externalId: `sejm-process-${CURRENT_TERM}-${number}`,
-    kind: "PROJEKT",
-    status: deriveStatusFromProcess(p),
+    externalId: `sejm-process-${term}-${number}`,
+    kind: processKind(p),
+    status: deriveProcessStatus(p, stages),
     title,
-    summary: p.description && p.description !== title ? p.description : p.comments,
-    stage: lastStage?.stageName
-      ? `${lastStage.stageName}${lastStage.date ? ` (${lastStage.date})` : ""}`
-      : undefined,
-    institution: p.UE ? "Sejm RP / UE" : "Sejm RP",
-    url: `https://www.sejm.gov.pl/Sejm${CURRENT_TERM}.nsf/PrzebiegProc.xsp?nr=${number}`,
-    documentDate: p.documentDate ? new Date(p.documentDate) : undefined,
-    publishedAt: p.processStartDate ? new Date(p.processStartDate) : undefined,
-    domainSlugs: classifyTextToDomainSlugs(classifyText),
-    raw: p,
+    summary: summary || undefined,
+    stage: describeCurrentStage(p, stages),
+    institution: processInstitution(p),
+    url: `https://www.sejm.gov.pl/Sejm${term}.nsf/PrzebiegProc.xsp?nr=${encodeURIComponent(number)}`,
+    textUrl: eliLink,
+    documentDate: parseDateOnly(p.documentDate),
+    publishedAt: parseDateOnly(p.processStartDate),
+    domainSlugs: classifyTextToDomainSlugs(
+      [title, cleanText(p.titleFinal), description].filter(Boolean).join(" "),
+    ),
+    events: stages ? processEvents(p, stages) : undefined,
+    partial: !details,
+    raw: details ?? header,
   };
 }
 
-function mapEliActDU(a: RawEliAct): NormalizedItem | null {
-  const address = a.ELI || a.address;
-  const title = a.title;
-  if (!address || !title) return null;
+/* ------------------------------------------------------------------------ */
+/* Akty ELI (Dziennik Ustaw, Monitor Polski) — mapowanie                     */
+/* ------------------------------------------------------------------------ */
 
-  const isRegulation = (a.type ?? "").toLowerCase().includes("rozporz");
-  const classifyText = `${title} ${(a.keywords ?? []).join(" ")}`;
+/** Statusy aktów, których nie monitorujemy (powołania, odznaczenia itp.). */
+const SKIPPED_ACT_STATUSES = new Set(["akt indywidualny"]);
+
+export function isTrackedAct(a: RawEliAct): boolean {
+  return !SKIPPED_ACT_STATUSES.has((a.status ?? "").trim().toLowerCase());
+}
+
+const GENITIVE_TO_NOMINATIVE: Array<[RegExp, string]> = [
+  [/^Rady Ministrów\b/u, "Rada Ministrów"],
+  [/^Ministra\b/u, "Minister"],
+  [/^Prezesa\b/u, "Prezes"],
+  [/^Marszałka\b/u, "Marszałek"],
+  [/^Prezydenta\b/u, "Prezydent"],
+  [/^Państwowej Komisji Wyborczej\b/u, "Państwowa Komisja Wyborcza"],
+  [/^Krajowej Rady\b/u, "Krajowa Rada"],
+  [/^Rady\b/u, "Rada"],
+  [/^Komisji\b/u, "Komisja"],
+  [/^Sejmu\b/u, "Sejm"],
+  [/^Senatu\b/u, "Senat"],
+  [/^Rzecznika\b/u, "Rzecznik"],
+  [/^Przewodniczącego\b/u, "Przewodniczący"],
+  [/^Szefa\b/u, "Szef"],
+  [/^Głównego\b/u, "Główny"],
+  [/^Generalnego\b/u, "Generalny"],
+  [/^Trybunału\b/u, "Trybunał"],
+  [/^Sądu\b/u, "Sąd"],
+  [/^Pierwszego Prezesa\b/u, "Pierwszy Prezes"],
+];
+
+const ACT_TYPES =
+  "Rozporządzenie|Obwieszczenie|Uchwała|Zarządzenie|Postanowienie|Komunikat|Ogłoszenie|Decyzja|Informacja|Apel|Wyjaśnienie|Sprostowanie|Oświadczenie|Regulamin|Statut";
+const ISSUER_RE = new RegExp(`^(?:${ACT_TYPES})(?:\\s+nr\\s+\\S+)?\\s+(.+?)\\s+z\\s+dnia\\s`, "iu");
+
+/** Organ wydający akt, wyprowadzony z tytułu („Rozporządzenie Ministra Zdrowia z dnia…” → „Minister Zdrowia”). */
+export function issuerFromTitle(title: string): string | undefined {
+  if (/^ustawa\b/iu.test(title)) return "Sejm RP";
+  const m = title.match(ISSUER_RE);
+  if (!m) return undefined;
+  const genitive = m[1].trim();
+  if (!/^\p{Lu}/u.test(genitive)) return undefined; // np. „Oświadczenie rządowe z dnia…”
+  for (const [re, nominative] of GENITIVE_TO_NOMINATIVE) {
+    if (re.test(genitive)) return genitive.replace(re, nominative);
+  }
+  return genitive;
+}
+
+function journalName(publisher?: string): string {
+  if (publisher === "DU") return "Dziennik Ustaw";
+  if (publisher === "MP") return "Monitor Polski";
+  return publisher ?? "Dziennik urzędowy";
+}
+
+function actKind(publisher: string, type: string): NormalizedItemKind {
+  if (publisher === "MP") return "AKT_MP";
+  if (/^ustawa/iu.test(type)) return "USTAWA";
+  if (/^rozporz/iu.test(type)) return "ROZPORZADZENIE";
+  return "INNE";
+}
+
+export function mapEliAct(a: RawEliAct): NormalizedItem | null {
+  const eli =
+    cleanText(a.ELI) ??
+    (a.publisher && a.year && a.pos ? `${a.publisher}/${a.year}/${a.pos}` : undefined);
+  const title = cleanText(a.title);
+  if (!eli || !title) return null;
+
+  const publisher = a.publisher ?? eli.split("/")[0];
+  const type = cleanText(a.type) ?? "";
+  const journal = journalName(publisher);
+  const display = cleanText(a.displayAddress) ?? `${journal} ${a.year ?? ""} poz. ${a.pos ?? ""}`.trim();
+  const legalStatus = cleanText(a.status);
+  const promulgation = parseDateOnly(a.promulgation);
 
   return {
-    externalId: `sejm-eli-${address}`,
-    kind: isRegulation ? "ROZPORZADZENIE" : "USTAWA",
+    externalId: `sejm-eli-${eli}`,
+    kind: actKind(publisher, type),
     status: "OPUBLIKOWANY",
     title,
-    summary: a.type,
-    institution: "Dziennik Ustaw",
-    url: `https://eli.gov.pl/eli/${address}`,
-    documentDate: a.promulgation ? new Date(a.promulgation) : undefined,
-    publishedAt: a.announcementDate ? new Date(a.announcementDate) : undefined,
-    domainSlugs: classifyTextToDomainSlugs(classifyText),
+    summary: [type, display, legalStatus ? `status prawny: ${legalStatus}` : undefined]
+      .filter(Boolean)
+      .join(" · "),
+    stage: `Ogłoszono: ${display}${legalStatus ? ` (${legalStatus})` : ""}`,
+    institution: issuerFromTitle(title) ?? journal,
+    url: a.address
+      ? `https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=${encodeURIComponent(a.address)}`
+      : `https://eli.gov.pl/eli/${eli}/ogl`,
+    textUrl: a.textPDF
+      ? `${API_BASE}/eli/acts/${eli}/text.pdf`
+      : a.textHTML
+        ? `${API_BASE}/eli/acts/${eli}/text.html`
+        : undefined,
+    documentDate: parseDateOnly(a.announcementDate) ?? promulgation,
+    publishedAt: promulgation,
+    domainSlugs: classifyTextToDomainSlugs([title, ...(a.keywords ?? [])].join(" ")),
+    events: promulgation ? [{ label: `Ogłoszono: ${display}`, date: promulgation }] : undefined,
     raw: a,
   };
 }
 
-function mapEliActMP(a: RawEliAct): NormalizedItem | null {
-  const address = a.ELI || a.address;
-  const title = a.title;
-  if (!address || !title) return null;
+/* ------------------------------------------------------------------------ */
+/* Pobieranie                                                                */
+/* ------------------------------------------------------------------------ */
 
-  const classifyText = `${title} ${(a.keywords ?? []).join(" ")}`;
-
-  return {
-    externalId: `sejm-eli-${address}`,
-    kind: "AKT_MP",
-    status: "OPUBLIKOWANY",
-    title,
-    summary: a.type,
-    institution: "Monitor Polski",
-    url: `https://eli.gov.pl/eli/${address}`,
-    documentDate: a.promulgation ? new Date(a.promulgation) : undefined,
-    publishedAt: a.announcementDate ? new Date(a.announcementDate) : undefined,
-    domainSlugs: classifyTextToDomainSlugs(classifyText),
-    raw: a,
-  };
-}
-
-async function fetchJson<T>(url: string, timeoutMs = 15_000): Promise<T> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+/** Bieżąca kadencja Sejmu: zmienna SEJM_TERM albo `current: true` z /sejm/term. */
+export async function resolveSejmTerm(): Promise<number> {
+  const fromEnv = envInt("SEJM_TERM", 0);
+  if (fromEnv > 0) return fromEnv;
   try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
+    const terms = await fetchJson<Array<{ num?: number; current?: boolean }>>(`${API_BASE}/sejm/term`, {
+      timeoutMs: 10_000,
+      retries: 1,
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-    return (await res.json()) as T;
-  } finally {
-    clearTimeout(timeout);
+    const current = terms.find((t) => t.current)?.num;
+    if (current) return current;
+  } catch {
+    // brak odpowiedzi — używamy wartości domyślnej
+  }
+  return DEFAULT_SEJM_TERM;
+}
+
+function changedSince(changeDate: string | undefined, since: Date): boolean {
+  const changed = parseWarsawDateTime(changeDate);
+  return !changed || changed.getTime() >= since.getTime() - SINCE_MARGIN_MS;
+}
+
+async function fetchProcessHeaders(term: number, since?: Date): Promise<RawProcessHeader[]> {
+  const pageSize = 1000;
+  const all: RawProcessHeader[] = [];
+  for (let offset = 0; offset < 20_000; offset += pageSize) {
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(offset) });
+    if (since) params.set("modifiedSince", toWarsawLocalIso(new Date(since.getTime() - SINCE_MARGIN_MS)));
+    const page = await fetchJson<RawProcessHeader[]>(
+      `${API_BASE}/sejm/term${term}/processes?${params}`,
+      { timeoutMs: 45_000 },
+    );
+    if (!Array.isArray(page)) throw new Error("Nieoczekiwany format listy procesów (oczekiwano tablicy)");
+    all.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return all;
+}
+
+/** Które procesy dostają pełne szczegóły (etapy) — kontrola liczby zapytań. */
+export function selectProcessesForDetails(
+  processes: RawProcessHeader[],
+  opts: { since?: Date; now?: Date; detailsDays: number; maxDetails: number },
+): RawProcessHeader[] {
+  const byChangeDesc = [...processes].sort((a, b) =>
+    (b.changeDate ?? "").localeCompare(a.changeDate ?? ""),
+  );
+  if (opts.since) return byChangeDesc.slice(0, opts.maxDetails);
+  const cutoff = (opts.now ?? new Date()).getTime() - opts.detailsDays * 86_400_000;
+  return byChangeDesc
+    .filter((p) => {
+      if (!p.closureDate) return true; // proces otwarty
+      if (!p.passed) return true; // zamknięty bez uchwalenia — szczegóły rozróżnią odrzucenie/wycofanie
+      const changed = parseWarsawDateTime(p.changeDate);
+      return changed ? changed.getTime() >= cutoff : false;
+    })
+    .slice(0, opts.maxDetails);
+}
+
+async function fetchProcessItems(term: number, since?: Date) {
+  const headers = (await fetchProcessHeaders(term, since)).filter(isTrackedProcess);
+  const toDetail = selectProcessesForDetails(headers, {
+    since,
+    detailsDays: envInt("SEJM_DETAILS_DAYS", 90),
+    maxDetails: since ? envInt("SEJM_MAX_DETAILS_INCREMENTAL", 300) : envInt("SEJM_MAX_DETAILS", 800),
+  });
+
+  let failed = 0;
+  const details = new Map<string, RawProcessDetails>();
+  await mapWithConcurrency(toDetail, SEJM_CONCURRENCY, async (p) => {
+    const num = String(p.number);
+    try {
+      const d = await fetchJson<RawProcessDetails>(
+        `${API_BASE}/sejm/term${term}/processes/${encodeURIComponent(num)}`,
+        { timeoutMs: 20_000 },
+      );
+      details.set(num, d);
+    } catch {
+      failed++;
+    }
+  });
+
+  const items = headers
+    .map((h) => mapProcess(h, term, details.get(String(h.number))))
+    .filter((x): x is NormalizedItem => x !== null);
+  const warnings =
+    failed > 0 ? [`Nie udało się pobrać szczegółów ${failed} z ${toDetail.length} procesów`] : [];
+  return { items, warnings };
+}
+
+async function fetchEliYear(publisher: string, year: number): Promise<RawEliAct[]> {
+  try {
+    const data = await fetchJson<RawEliList>(`${API_BASE}/eli/acts/${publisher}/${year}`, {
+      timeoutMs: 45_000,
+    });
+    return Array.isArray(data) ? data : (data.items ?? []);
+  } catch (err) {
+    // Na początku roku lista może jeszcze nie istnieć.
+    if (err instanceof HttpError && err.status === 404) return [];
+    throw err;
   }
 }
 
-export async function fetchSejmItems(): Promise<ConnectorResult> {
-  try {
-    const year = new Date().getFullYear();
-    const [processes, duActs, mpActs] = await Promise.all([
-      fetchJson<RawProcess[]>(`${API_BASE}/sejm/term${CURRENT_TERM}/processes`),
-      fetchJson<RawEliAct[]>(`${API_BASE}/eli/acts/DU/${year}`).catch(
-        () => [] as RawEliAct[],
-      ),
-      fetchJson<RawEliAct[]>(`${API_BASE}/eli/acts/MP/${year}`).catch(
-        () => [] as RawEliAct[],
-      ),
-    ]);
+/** Lata, z których pobieramy akty ELI: bieżący i (SEJM_ELI_YEARS − 1) poprzednich. */
+export function eliYears(now = new Date(), count = envInt("SEJM_ELI_YEARS", 2)): number[] {
+  const current = now.getUTCFullYear();
+  return Array.from({ length: Math.max(1, count) }, (_, i) => current - i);
+}
 
-    const items: NormalizedItem[] = [
-      ...processes.map(mapProcess).filter((x): x is NormalizedItem => x !== null),
-      ...duActs.map(mapEliActDU).filter((x): x is NormalizedItem => x !== null),
-      ...mpActs.map(mapEliActMP).filter((x): x is NormalizedItem => x !== null),
-    ];
-
-    if (items.length === 0) {
-      throw new Error("API zwróciło pustą listę — prawdopodobna zmiana kontraktu API");
+async function fetchEliActItems(since?: Date) {
+  const lists: Array<{ publisher: string; year: number }> = [];
+  for (const year of eliYears()) {
+    for (const publisher of ["DU", "MP"]) lists.push({ publisher, year });
+  }
+  const warnings: string[] = [];
+  const results = await mapWithConcurrency(lists, 2, async ({ publisher, year }) => {
+    try {
+      return await fetchEliYear(publisher, year);
+    } catch (err) {
+      warnings.push(`ELI ${publisher}/${year}: ${errorMessage(err)}`);
+      return null;
     }
+  });
+  if (results.every((r) => r === null)) {
+    throw new Error(warnings.join("; ") || "Brak odpowiedzi z API ELI");
+  }
+  const items = results
+    .flatMap((r) => r ?? [])
+    .filter(isTrackedAct)
+    .filter((a) => !since || changedSince(a.changeDate, since))
+    .map(mapEliAct)
+    .filter((x): x is NormalizedItem => x !== null);
+  return { items, warnings };
+}
 
-    return { items, isFallback: false };
-  } catch (err) {
+export async function fetchSejmItems(opts: ConnectorOptions = {}): Promise<ConnectorResult> {
+  const errors: string[] = [];
+  const term = await resolveSejmTerm();
+
+  const [processes, acts] = await Promise.all([
+    fetchProcessItems(term, opts.since).catch((err) => {
+      errors.push(`Procesy legislacyjne: ${errorMessage(err)}`);
+      return null;
+    }),
+    fetchEliActItems(opts.since).catch((err) => {
+      errors.push(`Akty ELI: ${errorMessage(err)}`);
+      return null;
+    }),
+  ]);
+
+  if (processes === null && acts === null) {
+    return { items: sejmFallbackItems(), isFallback: true, errorMessage: errors.join("; ") };
+  }
+
+  const items = [...(processes?.items ?? []), ...(acts?.items ?? [])];
+  errors.push(...(processes?.warnings ?? []), ...(acts?.warnings ?? []));
+
+  if (!opts.since && items.length === 0) {
     return {
       items: sejmFallbackItems(),
       isFallback: true,
-      errorMessage: err instanceof Error ? err.message : String(err),
+      errorMessage: "API zwróciło pustą listę — prawdopodobna zmiana kontraktu API",
     };
   }
+
+  return {
+    items,
+    isFallback: false,
+    errorMessage: errors.length > 0 ? errors.join("; ") : undefined,
+  };
 }
 
 /** Dane przykładowe używane, gdy API Sejmu jest niedostępne (np. brak dostępu sieciowego w środowisku). */
@@ -190,8 +571,8 @@ export function sejmFallbackItems(): NormalizedItem[] {
         "Rządowy projekt ustawy o zmianie ustawy – Prawo energetyczne oraz niektórych innych ustaw",
       summary:
         "Projekt wprowadza przepisy dotyczące przyspieszenia przyłączeń instalacji OZE do sieci elektroenergetycznej.",
-      stage: `Skierowano do Komisji do Spraw Energii (${daysAgo(4).toLocaleDateString("pl-PL")})`,
-      institution: "Sejm RP",
+      stage: `Skierowano do Komisji do Spraw Energii (${formatDatePL(daysAgo(4))})`,
+      institution: "Sejm RP (projekt rządowy)",
       url: "https://www.sejm.gov.pl/Sejm10.nsf/PrzebiegProc.xsp?nr=612",
       documentDate: daysAgo(20),
       publishedAt: daysAgo(19),
@@ -203,8 +584,8 @@ export function sejmFallbackItems(): NormalizedItem[] {
       status: "NOWY",
       title: "Poselski projekt ustawy o zmianie ustawy o refundacji leków, środków spożywczych specjalnego przeznaczenia żywieniowego oraz wyrobów medycznych",
       summary: "Projekt skraca terminy wydawania decyzji refundacyjnych i porządkuje wykaz leków refundowanych.",
-      stage: `Wpłynął do Sejmu (${daysAgo(2).toLocaleDateString("pl-PL")})`,
-      institution: "Sejm RP",
+      stage: `Projekt wpłynął do Sejmu (${formatDatePL(daysAgo(2))})`,
+      institution: "Sejm RP (projekt poselski)",
       url: "https://www.sejm.gov.pl/Sejm10.nsf/PrzebiegProc.xsp?nr=598",
       documentDate: daysAgo(2),
       domainSlugs: ["zdrowie-i-farmacja"],
@@ -215,8 +596,8 @@ export function sejmFallbackItems(): NormalizedItem[] {
       status: "W_TOKU",
       title: "Rządowy projekt ustawy o krajowym systemie cyberbezpieczeństwa (implementacja dyrektywy NIS2)",
       summary: "Wdrożenie dyrektywy NIS2 do polskiego porządku prawnego, nowe obowiązki dla podmiotów kluczowych i ważnych.",
-      stage: `II czytanie na posiedzeniu Sejmu (${daysAgo(7).toLocaleDateString("pl-PL")})`,
-      institution: "Sejm RP / UE",
+      stage: `II czytanie na posiedzeniu Sejmu (${formatDatePL(daysAgo(7))})`,
+      institution: "Sejm RP (projekt rządowy)",
       url: "https://www.sejm.gov.pl/Sejm10.nsf/PrzebiegProc.xsp?nr=550",
       documentDate: daysAgo(60),
       publishedAt: daysAgo(58),
@@ -228,8 +609,8 @@ export function sejmFallbackItems(): NormalizedItem[] {
       status: "PRZYJETY",
       title: "Rządowy projekt ustawy o zmianie ustawy o prawach konsumenta oraz niektórych innych ustaw",
       summary: "Nowe obowiązki informacyjne dla platform handlu elektronicznego oraz zasady dot. opinii konsumenckich online.",
-      stage: `Ustawa przekazana Prezydentowi do podpisu (${daysAgo(10).toLocaleDateString("pl-PL")})`,
-      institution: "Sejm RP",
+      stage: `Ustawę przekazano Prezydentowi do podpisu (${formatDatePL(daysAgo(10))})`,
+      institution: "Sejm RP (projekt rządowy)",
       url: "https://www.sejm.gov.pl/Sejm10.nsf/PrzebiegProc.xsp?nr=477",
       documentDate: daysAgo(120),
       publishedAt: daysAgo(118),
@@ -240,9 +621,9 @@ export function sejmFallbackItems(): NormalizedItem[] {
       kind: "USTAWA",
       status: "OPUBLIKOWANY",
       title: "Ustawa z dnia 3 lipca 2026 r. o systemach wsparcia wytwarzania energii z magazynów energii",
-      summary: "Ustawa (Dziennik Ustaw)",
-      institution: "Dziennik Ustaw",
-      url: "https://eli.gov.pl/eli/DU/2026/1200",
+      summary: "Ustawa · Dz.U. 2026 poz. 1200",
+      institution: "Sejm RP",
+      url: "https://eli.gov.pl/eli/DU/2026/1200/ogl",
       documentDate: daysAgo(30),
       publishedAt: daysAgo(28),
       domainSlugs: ["energetyka-i-klimat"],
@@ -252,9 +633,9 @@ export function sejmFallbackItems(): NormalizedItem[] {
       kind: "AKT_MP",
       status: "OPUBLIKOWANY",
       title: "Obwieszczenie Ministra Zdrowia z dnia 12 lipca 2026 r. w sprawie wykazu leków refundowanych",
-      summary: "Obwieszczenie (Monitor Polski)",
-      institution: "Monitor Polski",
-      url: "https://eli.gov.pl/eli/MP/2026/540",
+      summary: "Obwieszczenie · M.P. 2026 poz. 540",
+      institution: "Minister Zdrowia",
+      url: "https://eli.gov.pl/eli/MP/2026/540/ogl",
       documentDate: daysAgo(24),
       publishedAt: daysAgo(23),
       domainSlugs: ["zdrowie-i-farmacja"],
