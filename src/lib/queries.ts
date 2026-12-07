@@ -163,6 +163,8 @@ export async function getDashboardStats(viewer: Viewer) {
       include: { domains: itemDomainsInclude(scope) },
     }),
     prisma.ingestionLog.findMany({
+      // Tylko źródła legislacyjne — logi mediów (wiele konektorów) wypierałyby je z `take: 3`.
+      where: { source: { in: ["SEJM", "RCL", "EUR_LEX"] } },
       orderBy: { startedAt: "desc" },
       take: 3,
       distinct: ["source"],

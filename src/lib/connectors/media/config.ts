@@ -11,7 +11,9 @@
  * (brak odpowiedzi), sekcje euractiv.com (403; główny kanał działa), gramwzielone.pl
  * (pusta odpowiedź), pulsmedycyny.pl, cire.pl, medexpress.pl (brak RSS),
  * zdrowie.pap.pl (nieaktualizowany od 2025), theparliamentmagazine.eu (404),
- * eureporter.co (403).
+ * eureporter.co (403). Business Insider Polska, Puls Biznesu (pb.pl) i Euractiv odpowiadają
+ * 200 dla curl, ale 403 dla klienta Node.js (blokada po odcisku TLS) — pokrywamy je przez
+ * Google News `site:` (GOOGLE_NEWS_SITES).
  */
 
 export type FeedRegion = "pl" | "eu";
@@ -47,10 +49,8 @@ export const RSS_FEEDS: FeedConfig[] = [
   { id: "rp", name: "Rzeczpospolita", url: "https://www.rp.pl/rss_main", domains: [], filter: true },
   { id: "parkiet", name: "Parkiet", url: "https://www.parkiet.com/rss_main", domains: [], filter: true },
   { id: "dgp", name: "Dziennik Gazeta Prawna", url: "https://www.gazetaprawna.pl/.feed", domains: [], filter: true },
-  { id: "businessinsider", name: "Business Insider Polska", url: "https://businessinsider.com.pl/.feed", domains: [], filter: true },
   { id: "money", name: "money.pl", url: "https://www.money.pl/rss/rss.xml", domains: [], filter: true },
   { id: "forbes", name: "Forbes Polska", url: "https://www.forbes.pl/.feed", domains: [], filter: true },
-  { id: "pb", name: "Puls Biznesu", url: "https://www.pb.pl/rss/najnowsze.xml", domains: [], filter: true },
   { id: "interia-biznes", name: "Interia Biznes", url: "https://biznes.interia.pl/feed", domains: [], filter: true },
   { id: "onet", name: "Onet Wiadomości", url: "https://wiadomosci.onet.pl/.feed", domains: [], filter: true },
   { id: "tvn24", name: "TVN24", url: "https://tvn24.pl/najnowsze.xml", domains: [], filter: true },
@@ -77,7 +77,6 @@ export const RSS_FEEDS: FeedConfig[] = [
   { id: "wiadomoscihandlowe", name: "Wiadomości Handlowe", url: "https://www.wiadomoscihandlowe.pl/feed", domains: [HANDEL], filter: false },
 
   // --- Media i instytucje europejskie (filtrowane; dopasowanie także po angielskich terminach dziedzin) ---
-  { id: "euractiv", name: "Euractiv", url: "https://www.euractiv.com/feed/", domains: [], filter: true, region: "eu" },
   { id: "euobserver", name: "EUobserver", url: "https://euobserver.com/feed", domains: [], filter: true, region: "eu" },
   { id: "euronews", name: "Euronews (EN)", url: "https://www.euronews.com/rss", domains: [], filter: true, region: "eu" },
   { id: "euronews-pl", name: "Euronews (PL)", url: "https://pl.euronews.com/rss", domains: [], filter: true, region: "eu" },
@@ -89,11 +88,16 @@ export const RSS_FEEDS: FeedConfig[] = [
 
 /**
  * Wydawcy niedostępni bezpośrednio przez RSS (blokada botów), monitorowani przez
- * Google News z operatorem `site:` — jedno zapytanie na dziedzinę i wydawcę.
+ * Google News z operatorem `site:` — jedno zapytanie na dziedzinę i region
+ * (`(terminy) (site:a OR site:b …)`, zweryfikowane 7.12.2026).
  */
 export const GOOGLE_NEWS_SITES: { site: string; name: string; region: FeedRegion }[] = [
   { site: "pap.pl", name: "PAP", region: "pl" },
+  { site: "bankier.pl", name: "Bankier.pl", region: "pl" },
+  { site: "pb.pl", name: "Puls Biznesu", region: "pl" },
+  { site: "businessinsider.com.pl", name: "Business Insider Polska", region: "pl" },
   { site: "politico.eu", name: "Politico Europe", region: "eu" },
+  { site: "euractiv.com", name: "Euractiv", region: "eu" },
 ];
 
 /**

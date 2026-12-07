@@ -50,7 +50,7 @@ function toResponse(run: IngestionRun) {
       409,
     );
   }
-  const { legislation, trigger, startedAt, finishedAt, durationMs } = run.summary;
+  const { legislation, media, trigger, startedAt, finishedAt, durationMs } = run.summary;
   return json({
     ok: true,
     status: "completed",
@@ -67,6 +67,23 @@ function toResponse(run: IngestionRun) {
       errorMessage: r.errorMessage,
     })),
     komisje: legislation.komisje,
+    media:
+      media && "connectors" in media
+        ? {
+            unique: media.unique,
+            itemsNew: media.itemsNew,
+            itemsUpdated: media.itemsUpdated,
+            connectors: media.connectors.map((c) => ({
+              connector: c.connector,
+              status: c.status,
+              items: c.relevant,
+              itemsNew: c.itemsNew,
+              itemsUpdated: c.itemsUpdated,
+            })),
+          }
+        : media
+          ? { error: "Import mediów nie powiódł się — szczegóły w logach serwera." }
+          : null,
   });
 }
 

@@ -83,6 +83,25 @@ export function classifyMediaText(text: string, domains: DomainRule[]): string[]
   return out;
 }
 
+/** Liczba RÓŻNYCH słów kluczowych dziedziny występujących w tekście. */
+export function countKeywordHits(text: string, keywords: string[]): number {
+  let n = 0;
+  for (const kw of keywords) if (kw.trim() && keywordRegex(kw).test(text)) n++;
+  return n;
+}
+
+/**
+ * Dziedziny wzmianki o "mocnym" dopasowaniu: słowo kluczowe w tytule ALBO co najmniej
+ * dwa różne słowa kluczowe w tytule + leadzie. Pojedyncze słowo w leadzie (np. "szpital"
+ * w relacji z wypadku) to zbyt słaby sygnał dla mediów ogólnych.
+ */
+export function classifyMediaTitleAndLead(title: string, lead: string, domains: DomainRule[]): string[] {
+  const full = `${title}\n${lead}`;
+  return domains
+    .filter((d) => countKeywordHits(title, d.keywords) > 0 || countKeywordHits(full, d.keywords) >= 2)
+    .map((d) => d.slug);
+}
+
 export function matchPhrases(text: string, phrases: PhraseRule[]): string[] {
   const out = new Set<string>();
   for (const p of phrases) {
@@ -103,7 +122,7 @@ export function classifyMediaItem(
   ctx: ClassificationContext,
 ): { item: MediaItem; relevant: boolean } {
   const text = `${item.title}\n${item.summary ?? ""}`;
-  const keywordDomains = classifyMediaText(text, ctx.domains);
+  const keywordDomains = classifyMediaTitleAndLead(item.title, item.summary ?? "", ctx.domains);
   const textPhrases = matchPhrases(text, ctx.phrases);
   const matched = Array.from(new Set([...(item.matchedPhrases ?? []), ...textPhrases]));
 

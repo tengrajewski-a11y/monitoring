@@ -10,6 +10,7 @@
  */
 import { ingestAll } from "./ingest";
 import { INGEST_LOCK_KEY, withAdvisoryLock } from "./ingest-lock";
+import { ingestMedia, type MediaIngestSummary } from "./media/ingest";
 
 export type IngestTrigger = "interval" | "api" | "cron" | "manual";
 
@@ -19,7 +20,20 @@ export type IngestionSummary = {
   finishedAt: string;
   durationMs: number;
   legislation: Awaited<ReturnType<typeof ingestAll>>;
+  /** Monitoring mediów i social media (null = wyłączony przez MEDIA_MONITORING=off). */
+  media: MediaIngestSummary | { error: string } | null;
 };
+
+/** Import mediów nie może przerwać importu legislacyjnego — błąd trafia do podsumowania. */
+async function runMediaIngestion(): Promise<IngestionSummary["media"]> {
+  if (process.env.MEDIA_MONITORING?.trim().toLowerCase() === "off") return null;
+  try {
+    return await ingestMedia();
+  } catch (err) {
+    console.error("[scheduler] Import mediów nie powiódł się:", err);
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+}
 
 export type IngestionRun = { status: "ran"; summary: IngestionSummary } | { status: "busy" };
 
@@ -33,12 +47,8 @@ export async function runScheduledIngestion(
     // 1) Monitoring legislacyjny (Sejm, RCL, EUR-Lex) + komisje sejmowe.
     const legislation = await ingestAll();
 
-    // ─── HOOK: MONITORING MEDIÓW ─────────────────────────────────────────────
-    // Tu lead dopina import mediów (budowany osobno w src/lib/media/**), np.:
-    //   const media = await ingestMedia();
-    // i dodaje `media` do zwracanego obiektu (oraz do typu IngestionSummary).
-    // Działa wtedy automatycznie dla harmonogramu, przycisku i crona.
-    // ─────────────────────────────────────────────────────────────────────────
+    // 2) Monitoring mediów i social media (src/lib/media/ingest.ts).
+    const media = await runMediaIngestion();
 
     const finished = Date.now();
     return {
@@ -47,6 +57,7 @@ export async function runScheduledIngestion(
       finishedAt: new Date(finished).toISOString(),
       durationMs: finished - started,
       legislation,
+      media,
     } satisfies IngestionSummary;
   });
 
@@ -99,9 +110,10 @@ export function startIngestionScheduler(env: Record<string, string | undefined> 
       if (run.status === "busy") {
         console.info("[scheduler] Import pominięty — inny import właśnie trwa.");
       } else {
-        const { legislation, durationMs } = run.summary;
+        const { legislation, media, durationMs } = run.summary;
         const counts = legislation.results.map((r) => `${r.source}:${r.items.length}`).join(", ");
-        console.info(`[scheduler] Import zakończony w ${Math.round(durationMs / 1000)} s (${counts}).`);
+        const mediaCounts = media && "connectors" in media ? `, media: ${media.itemsNew} nowych / ${media.unique}` : "";
+        console.info(`[scheduler] Import zakończony w ${Math.round(durationMs / 1000)} s (${counts}${mediaCounts}).`);
       }
     } catch (err) {
       console.error("[scheduler] Import nie powiódł się:", err instanceof Error ? err.message : err);

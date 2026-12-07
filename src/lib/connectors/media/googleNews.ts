@@ -21,7 +21,7 @@ import { isFresh, type MediaConnector } from "./types";
  * w wydaniu anglojęzycznym (hl=en-GB&gl=BE&ceid=BE:en) dla tematów unijnych.
  * Zapytania na przebieg:
  *  - jedno (OR) na dziedzinę po polsku + jedno po angielsku (terminy unijne),
- *  - po jednym na dziedzinę i wydawcę z GOOGLE_NEWS_SITES (`site:pap.pl`, `site:politico.eu`),
+ *  - po jednym na dziedzinę i region dla wydawców z GOOGLE_NEWS_SITES (`site:pap.pl OR …`),
  *  - jedno na każdą aktywną frazę obserwowaną (wariant wg WatchPhrase.region: pl / eu / all).
  *
  * Uwaga prawna: stopka kanału zastrzega użycie "solely ... within a personal feed
@@ -104,12 +104,13 @@ export function googleNewsQueries(ctx: MediaContext): GoogleNewsQuery[] {
       queries.push({ query: `${orQuery(eu)} ${window}`, region: "eu", domainSlugs: [d.slug], matchedPhrases: [] });
     }
     if (withSites) {
-      for (const s of GOOGLE_NEWS_SITES) {
-        const terms = s.region === "pl" ? pl : eu;
-        if (terms.length === 0 || (s.region === "eu" && !withEu)) continue;
+      for (const region of ["pl", "eu"] as const) {
+        const terms = region === "pl" ? pl : eu;
+        const sites = GOOGLE_NEWS_SITES.filter((s) => s.region === region).map((s) => `site:${s.site}`);
+        if (terms.length === 0 || sites.length === 0 || (region === "eu" && !withEu)) continue;
         queries.push({
-          query: `(${orQuery(terms)}) site:${s.site} ${window}`,
-          region: s.region,
+          query: `(${orQuery(terms)}) (${sites.join(" OR ")}) ${window}`,
+          region,
           domainSlugs: [d.slug],
           matchedPhrases: [],
         });
