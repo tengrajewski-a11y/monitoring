@@ -1,0 +1,154 @@
+{
+ "ELI": "DU/2026/1607",
+ "UE": "NO",
+ "address": "WDU20260001607",
+ "changeDate": "2026-12-07T10:05:24",
+ "closureDate": "2026-10-22",
+ "description": "projekt dotyczy wprowadzenia większej jawności konkursów na udzielanie świadczeń zdrowotnych oraz zawieranych umów. Podmioty lecznicze będą publikować m.in. informacje o konkursach, ich wynikach oraz warunkach finansowych ofert. Dane będą udostępniane na stronach internetowych, jak i w centralnej aplikacji",
+ "displayAddress": "Dz.U. 2026 poz. 1607",
+ "documentDate": "2026-09-23",
+ "documentType": "projekt ustawy",
+ "documentTypeEnum": "BILL",
+ "legislativeCommittee": false,
+ "links": [
+  {
+   "href": "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20260001607",
+   "rel": "isap"
+  },
+  {
+   "href": "https://eli.gov.pl/eli/DU/2026/1607/ogl",
+   "rel": "eli"
+  },
+  {
+   "href": "https://api.sejm.gov.pl/eli/acts/DU/2026/1607",
+   "rel": "eli-api"
+  }
+ ],
+ "number": "3144",
+ "passed": true,
+ "principleOfSubsidiarity": false,
+ "processStartDate": "2026-09-23",
+ "rclLink": "https://legislacja.rcl.gov.pl/getIdFromLegislacja?number=RM-0610-161-26",
+ "rclNum": "RM-0610-161-26",
+ "shortenProcedure": false,
+ "stages": [
+  {
+   "date": "2026-09-23",
+   "stageName": "Projekt wpłynął do Sejmu",
+   "printNumber": "3144",
+   "stageType": "Start"
+  },
+  {
+   "children": [
+    {
+     "date": "2026-09-28",
+     "stageName": "Skierowanie",
+     "committeeCode": "ZDR",
+     "stageType": "Referral",
+     "type": "NORMAL"
+    }
+   ],
+   "date": "2026-09-28",
+   "stageName": "Skierowano do I czytania w komisjach",
+   "stageType": "ReadingReferral"
+  },
+  {
+   "date": "2026-10-07",
+   "stageName": "I czytanie w komisjach",
+   "stageType": "Reading"
+  },
+  {
+   "children": [
+    {
+     "date": "2026-10-07",
+     "stageName": "Sprawozdanie komisji",
+     "minorityMotions": 8,
+     "printNumber": "3191",
+     "proposal": "załączony projekt ustawy",
+     "rapporteurID": "94",
+     "rapporteurName": "Elżbieta Gelert",
+     "reportFile": "https://api.sejm.gov.pl/sejm/term10/prints/3191/3191.pdf",
+     "stageType": "CommitteeReport",
+     "subCommittee": false
+    }
+   ],
+   "date": "2026-10-07",
+   "stageName": "Praca w komisjach po I czytaniu",
+   "stageType": "CommitteeWork"
+  },
+  {
+   "date": "2026-10-20",
+   "stageName": "II czytanie na posiedzeniu Sejmu",
+   "decision": "niezwłocznie przystąpiono do III czytania",
+   "sittingNum": 67,
+   "stageType": "SejmReading"
+  },
+  {
+   "children": [
+    {
+     "date": "2026-10-22",
+     "stageName": "Głosowanie",
+     "stageType": "Voting",
+     "voting": {
+      "abstain": 2,
+      "date": "2026-10-22T18:50:47",
+      "description": "całość projektu ustawy",
+      "kind": "ELECTRONIC",
+      "links": [
+       {
+        "href": "https://api.sejm.gov.pl/sejm/term10/votings/67/156/pdf",
+        "rel": "pdf"
+       }
+      ],
+      "majorityType": "SIMPLE_MAJORITY",
+      "majorityVotes": 143,
+      "no": 142,
+      "notParticipating": 25,
+      "present": 0,
+      "sitting": 67,
+      "sittingDay": 3,
+      "term": 10,
+      "title": "Pkt. 9 Sprawozdanie Komisji o rządowym projekcie ustawy o zmianie ustawy o działalności leczniczej oraz ustawy o systemie informacji w ochronie zdrowia (druki nr 3144 i 3191)",
+      "topic": "głosowanie nad całością projektu.",
+      "totalVoted": 435,
+      "votingNumber": 156,
+      "yes": 291
+     }
+    }
+   ],
+   "date": "2026-10-22",
+   "stageName": "III czytanie na posiedzeniu Sejmu",
+   "comment": "wnioski mniejszości",
+   "decision": "uchwalono",
+   "sittingNum": 67,
+   "stageType": "SejmReading",
+   "textAfter3": "https://api.sejm.gov.pl/sejm/term10/processes/3144/attachment/3144_u3.pdf"
+  },
+  {
+   "date": "2026-11-06",
+   "stageName": "Stanowisko Senatu",
+   "position": "nie wniósł poprawek",
+   "stageType": "SenatePosition"
+  },
+  {
+   "date": "2026-11-09",
+   "stageName": "Ustawę przekazano Prezydentowi do podpisu",
+   "stageType": "ToPresident"
+  },
+  {
+   "date": "2026-11-30",
+   "stageName": "Prezydent podpisał ustawę",
+   "omittedInconsistent": false,
+   "stageType": "PresidentSignature"
+  },
+  {
+   "stageName": "Uchwalono",
+   "stageType": "End"
+  }
+ ],
+ "term": 10,
+ "title": "Rządowy projekt ustawy o zmianie ustawy o działalności leczniczej oraz ustawy o systemie informacji w ochronie zdrowia",
+ "titleFinal": "o zmianie ustawy o działalności leczniczej oraz ustawy o systemie informacji w ochronie zdrowia",
+ "urgencyStatus": "NORMAL",
+ "webGeneratedDate": "2026-12-07T10:05:48"
+}

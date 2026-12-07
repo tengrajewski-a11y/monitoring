@@ -1,0 +1,58 @@
+{
+ "UE": "NO",
+ "changeDate": "2026-12-07T10:33:45",
+ "description": "projekt dotyczy dokonania zmian w zakresie katalogu znamion przestępstwa czynnej napaści na funkcjonariusza publicznego oraz wprowadzenie do art. 264 k.k. trzech nowych typów kwalifikowanych przestępstwa organizowania innym osobom nielegalnego przekraczania granicy Rzeczypospolitej Polskiej, a także podwyższenie dolnej granicy ustawowego zagrożenia karą grzywny za tzw. zwykłe nielegalne przekroczenie granicy Rzeczypospolitej Polskiej, które stanowi wykroczenie przewidziane w art. 49a § 1 k.w.",
+ "documentDate": "2026-11-12",
+ "documentType": "projekt ustawy",
+ "documentTypeEnum": "BILL",
+ "legislativeCommittee": false,
+ "links": [],
+ "number": "3363",
+ "passed": false,
+ "principleOfSubsidiarity": false,
+ "processStartDate": "2026-11-12",
+ "rclLink": "https://legislacja.rcl.gov.pl/getIdFromLegislacja?number=RM-0610-197-26",
+ "rclNum": "RM-0610-197-26",
+ "shortenProcedure": false,
+ "stages": [
+  {
+   "date": "2026-11-12",
+   "stageName": "Projekt wpłynął do Sejmu",
+   "printNumber": "3363",
+   "stageType": "Start"
+  },
+  {
+   "children": [
+    {
+     "date": "2026-11-17",
+     "stageName": "Skierowanie",
+     "committeeCode": "Sejm",
+     "stageType": "Referral",
+     "type": "NORMAL"
+    }
+   ],
+   "date": "2026-11-17",
+   "stageName": "Skierowano do I czytania na posiedzeniu Sejmu",
+   "stageType": "ReadingReferral"
+  },
+  {
+   "children": [
+    {
+     "date": "2026-12-04",
+     "stageName": "Skierowanie",
+     "committeeCode": "NKK",
+     "stageType": "Referral",
+     "type": "NORMAL"
+    }
+   ],
+   "date": "2026-12-04",
+   "stageName": "I czytanie na posiedzeniu Sejmu",
+   "sittingNum": 71,
+   "stageType": "SejmReading"
+  }
+ ],
+ "term": 10,
+ "title": "Rządowy projekt ustawy o zmianie ustawy - Kodeks karny oraz ustawy - Kodeks wykroczeń",
+ "urgencyStatus": "NORMAL",
+ "webGeneratedDate": "2026-11-17T11:19:17"
+}

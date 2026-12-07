@@ -9,7 +9,7 @@
  * (np. dopisując adres kontaktowy operatora).
  */
 export const DEFAULT_USER_AGENT =
-  "MonitoringLegislacyjny/1.0 (legislative monitoring bot; +node-fetch)";
+  "Omnitoring/1.0 (Trinity Trust Corporate Counsel; monitoring legislacyjny; bot)";
 
 export function userAgent(): string {
   return process.env.CONNECTOR_USER_AGENT?.trim() || DEFAULT_USER_AGENT;

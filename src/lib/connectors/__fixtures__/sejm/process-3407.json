@@ -1,0 +1,97 @@
+{
+ "UE": "NO",
+ "changeDate": "2026-12-07T10:28:20",
+ "closureDate": "2026-12-04",
+ "description": "projekt dotyczy przeprowadzenia reformy Polskiej Akademii Nauk (PAN), która ma usprawnić jej funkcjonowanie, uprościć strukturę organizacyjną i zwiększyć przejrzystość zarządzania. Zmiany obejmą m.in. zasady członkostwa w Akademii, kompetencje jej organów, funkcjonowanie instytutów naukowych oraz prawa i obowiązki pracowników.",
+ "documentDate": "2026-11-26",
+ "documentType": "projekt ustawy",
+ "documentTypeEnum": "BILL",
+ "legislativeCommittee": false,
+ "links": [],
+ "number": "3407",
+ "passed": true,
+ "principleOfSubsidiarity": false,
+ "processStartDate": "2026-11-26",
+ "rclLink": "https://legislacja.rcl.gov.pl/getIdFromLegislacja?number=RM-0610-202-26",
+ "rclNum": "RM-0610-202-26",
+ "shortenProcedure": true,
+ "stages": [
+  {
+   "date": "2026-11-26",
+   "stageName": "Projekt wpłynął do Sejmu",
+   "printNumber": "3407",
+   "stageType": "Start"
+  },
+  {
+   "children": [
+    {
+     "date": "2026-11-27",
+     "stageName": "Skierowanie",
+     "committeeCode": "ENM",
+     "stageType": "Referral",
+     "type": "NORMAL"
+    }
+   ],
+   "date": "2026-11-27",
+   "stageName": "Skierowano do I czytania w komisjach",
+   "stageType": "ReadingReferral"
+  },
+  {
+   "date": "2026-12-01",
+   "stageName": "I czytanie w komisjach",
+   "stageType": "Reading"
+  },
+  {
+   "children": [
+    {
+     "date": "2026-12-01",
+     "stageName": "Sprawozdanie komisji",
+     "minorityMotions": 0,
+     "printNumber": "3428",
+     "proposal": "załączony projekt ustawy",
+     "rapporteurID": "273",
+     "rapporteurName": "Dorota Olko",
+     "reportFile": "https://api.sejm.gov.pl/sejm/term10/prints/3428/3428.pdf",
+     "stageType": "CommitteeReport",
+     "subCommittee": false
+    }
+   ],
+   "date": "2026-12-01",
+   "stageName": "Praca w komisjach po I czytaniu",
+   "stageType": "CommitteeWork"
+  },
+  {
+   "date": "2026-12-03",
+   "stageName": "II czytanie na posiedzeniu Sejmu",
+   "comment": "poprawki",
+   "decision": "niedokończone II czytanie",
+   "sittingNum": 70,
+   "stageType": "SejmReading"
+  },
+  {
+   "date": "2026-12-04",
+   "stageName": "II czytanie na posiedzeniu Sejmu",
+   "decision": "niezwłocznie przystąpiono do III czytania",
+   "sittingNum": 71,
+   "stageType": "SejmReading"
+  },
+  {
+   "date": "2026-12-04",
+   "stageName": "III czytanie na posiedzeniu Sejmu",
+   "comment": "poprawki",
+   "decision": "uchwalono",
+   "sittingNum": 71,
+   "stageType": "SejmReading",
+   "textAfter3": "https://api.sejm.gov.pl/sejm/term10/processes/3407/attachment/3407_u3.pdf"
+  },
+  {
+   "stageName": "Uchwalono",
+   "stageType": "End"
+  }
+ ],
+ "term": 10,
+ "title": "Rządowy projekt ustawy o zmianie ustawy o Polskiej Akademii Nauk oraz niektórych innych ustaw",
+ "titleFinal": "o zmianie ustawy o Polskiej Akademii Nauk oraz niektórych innych ustaw",
+ "urgencyStatus": "NORMAL",
+ "webGeneratedDate": "2026-12-02T13:07:49"
+}

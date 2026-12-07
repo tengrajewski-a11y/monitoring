@@ -68,6 +68,15 @@ export type RawProcessHeader = {
   links?: RawLink[];
 };
 
+export type RawVoting = {
+  description?: string;
+  topic?: string;
+  yes?: number;
+  no?: number;
+  abstain?: number;
+  date?: string;
+};
+
 export type RawProcessStage = {
   stageName?: string;
   stageType?: string;
@@ -80,6 +89,10 @@ export type RawProcessStage = {
   organ?: string;
   committeeCode?: string;
   sittingNum?: number;
+  /** Tekst ustawy uchwalonej w III czytaniu (PDF). */
+  textAfter3?: string;
+  reportFile?: string;
+  voting?: RawVoting;
 };
 
 export type RawProcessDetails = RawProcessHeader & {
@@ -144,10 +157,29 @@ function stageDate(s: RawProcessStage): string | undefined {
   return childDates.sort().at(-1);
 }
 
+/** Kody komisji, do których skierowano projekt (dzieci etapu typu „Referral”). */
+function referralCommittees(s: RawProcessStage): string[] {
+  const codes = (s.children ?? [])
+    .filter((c) => c.stageType === "Referral" && c.committeeCode && c.committeeCode !== "Sejm")
+    .map((c) => c.committeeCode as string);
+  return [...new Set(codes)];
+}
+
 function stageLabel(s: RawProcessStage): string {
   const name = cleanText(s.stageName) ?? "Etap procesu";
-  const detail = cleanText(s.decision) ?? cleanText(s.position) ?? cleanText(s.organ);
+  const committees = referralCommittees(s);
+  const detail =
+    cleanText(s.decision) ??
+    cleanText(s.position) ??
+    cleanText(s.organ) ??
+    (committees.length > 0 ? `skierowano do komisji ${committees.join(", ")}` : undefined);
   return detail ? `${name}: ${detail}` : name;
+}
+
+function votingLabel(v: RawVoting): string | undefined {
+  if (v.yes == null || v.no == null) return undefined;
+  const what = cleanText(v.description) ?? cleanText(v.topic) ?? "głosowanie";
+  return `Głosowanie (${what}): za ${v.yes}, przeciw ${v.no}, wstrzymało się ${v.abstain ?? 0}`;
 }
 
 function withDate(label: string, date?: string): string {
@@ -159,7 +191,18 @@ function findEnd(stages?: RawProcessStage[]): RawProcessStage | undefined {
   return stages?.find((s) => s.stageType === "End");
 }
 
-/** Status pozycji na podstawie nagłówka procesu i (opcjonalnie) jego etapów. */
+/**
+ * Etapy po uchwaleniu, które oznaczają, że ustawa nie trafiła jeszcze do Dziennika Ustaw
+ * mimo `passed: true` (weto Prezydenta, wniosek do Trybunału Konstytucyjnego).
+ */
+const PENDING_AFTER_PASSING = new Set(["Veto", "PresidentToTribunal", "PresidentMotionConsideration"]);
+
+/**
+ * Status pozycji na podstawie nagłówka procesu i (opcjonalnie) jego etapów.
+ *
+ * Semantyka API: `passed`/`closureDate` dotyczą uchwalenia przez Sejm (III czytanie),
+ * etap końcowy „Uchwalono” pojawia się zaraz po nim. Publikacja = obecność `ELI`.
+ */
 export function deriveProcessStatus(
   p: RawProcessHeader,
   stages?: RawProcessStage[],
@@ -167,7 +210,11 @@ export function deriveProcessStatus(
   const endName = (findEnd(stages)?.stageName ?? "").trim().toLowerCase();
   if (endName.startsWith("wycofan")) return "WYCOFANY";
   if (endName.startsWith("odrzuc") || endName.startsWith("nie uchwal")) return "ODRZUCONY";
-  if (p.passed || endName.startsWith("uchwal")) return p.ELI ? "OPUBLIKOWANY" : "PRZYJETY";
+  if (p.ELI) return "OPUBLIKOWANY";
+  if (p.passed || endName.startsWith("uchwal")) {
+    const lastStep = stages?.filter((s) => s.stageType !== "End").at(-1);
+    return lastStep && PENDING_AFTER_PASSING.has(lastStep.stageType ?? "") ? "W_TOKU" : "PRZYJETY";
+  }
   if (p.closureDate) return "NIEZNANY";
   if (!stages) return "W_TOKU";
   const steps = stages.filter((s) => s.stageType !== "End");
@@ -195,7 +242,7 @@ export function processEvents(p: RawProcessHeader, stages: RawProcessStage[]): N
   for (const s of stages) {
     if (s.stageType === "End") {
       events.push({
-        label: `Zakończenie procesu: ${cleanText(s.stageName) ?? "—"}`,
+        label: `Zakończenie prac w Sejmie: ${cleanText(s.stageName) ?? "—"}`,
         date: parseDateOnly(s.date ?? p.closureDate),
       });
       continue;
@@ -208,6 +255,9 @@ export function processEvents(p: RawProcessHeader, stages: RawProcessStage[]): N
           label: c.printNumber ? `${name} (druk nr ${c.printNumber})` : name,
           date: parseDateOnly(c.date),
         });
+      } else if (c.stageType === "Voting" && c.voting) {
+        const label = votingLabel(c.voting);
+        if (label) events.push({ label, date: parseDateOnly(c.voting.date ?? c.date) });
       }
     }
   }
@@ -222,6 +272,37 @@ export function dedupeEvents(events: NormalizedEvent[]): NormalizedEvent[] {
     seen.add(key);
     return true;
   });
+}
+
+function asSentence(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
+/** Numer druku, od którego zaczął się proces (etap „Start”), albo numer procesu. */
+function startPrintNumber(stages?: RawProcessStage[]): string | undefined {
+  const fromStages = stages?.find((s) => s.stageType === "Start")?.printNumber;
+  return cleanText(fromStages) ?? undefined;
+}
+
+/**
+ * Najlepszy link do tekstu: akt ogłoszony (ELI) → tekst uchwalony w III czytaniu →
+ * druk sejmowy (projekt).
+ */
+export function processTextUrl(
+  p: RawProcessHeader,
+  term: number,
+  stages?: RawProcessStage[],
+): string | undefined {
+  const eli = cleanText(p.ELI);
+  if (eli) return `${API_BASE}/eli/acts/${eli}/text.pdf`;
+  const passedText = stages?.map((s) => s.textAfter3).filter(Boolean).at(-1);
+  if (passedText) return passedText;
+  const print = startPrintNumber(stages);
+  if (print) {
+    const n = encodeURIComponent(print);
+    return `${API_BASE}/sejm/term${term}/prints/${n}/${n}.pdf`;
+  }
+  return undefined;
 }
 
 function processKind(p: RawProcessHeader): NormalizedItemKind {
@@ -246,16 +327,17 @@ export function mapProcess(
 
   const stages = details?.stages;
   const description = cleanText(p.description);
+  const print = startPrintNumber(stages);
   const summary = [
-    description ? capitalizeFirst(description) : undefined,
+    description ? asSentence(capitalizeFirst(description)) : undefined,
+    print ? `Druk nr ${print}.` : undefined,
+    p.ELI && p.displayAddress ? `Ogłoszono: ${p.displayAddress}.` : undefined,
     p.UE === "ENFORCEMENT" || p.UE === "ADAPTATION" ? "Projekt wykonuje prawo Unii Europejskiej." : undefined,
     p.urgencyStatus === "URGENT" ? "Projekt pilny." : undefined,
     details?.rclNum ? `Numer projektu rządowego (RCL): ${details.rclNum}.` : undefined,
   ]
     .filter(Boolean)
     .join(" ");
-
-  const eliLink = p.links?.find((l) => l.rel === "eli")?.href;
 
   return {
     externalId: `sejm-process-${term}-${number}`,
@@ -266,7 +348,7 @@ export function mapProcess(
     stage: describeCurrentStage(p, stages),
     institution: processInstitution(p),
     url: `https://www.sejm.gov.pl/Sejm${term}.nsf/PrzebiegProc.xsp?nr=${encodeURIComponent(number)}`,
-    textUrl: eliLink,
+    textUrl: processTextUrl(p, term, stages),
     documentDate: parseDateOnly(p.documentDate),
     publishedAt: parseDateOnly(p.processStartDate),
     domainSlugs: classifyTextToDomainSlugs(
