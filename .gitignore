@@ -46,3 +46,9 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# brand render temp
+/scripts/brand/og.rendered.html
+
+# QA screenshots (scripts/ui-screens.mjs)
+/screenshots/
