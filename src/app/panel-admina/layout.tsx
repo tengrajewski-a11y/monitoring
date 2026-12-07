@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { isAdminRole } from "@/lib/roles";
 
 const TABS = [
   { href: "/panel-admina/uzytkownicy", label: "Użytkownicy" },
@@ -10,7 +11,8 @@ const TABS = [
 
 export default async function PanelAdminaLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "ADMIN") redirect("/");
+  if (!user) redirect("/login");
+  if (!isAdminRole(user.role)) redirect("/");
 
   return (
     <div className="flex flex-col gap-6">
