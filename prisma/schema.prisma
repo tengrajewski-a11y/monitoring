@@ -62,6 +62,7 @@ model ClientDomain {
   domain   Domain @relation(fields: [domainId], references: [id], onDelete: Cascade)
 
   @@unique([clientId, domainId])
+  @@index([domainId])
 }
 
 /// Użytkownik (na start: zespół agencji; w kolejnym etapie także klienci)
@@ -75,6 +76,12 @@ model User {
   clientId     String?
   client       Client?  @relation(fields: [clientId], references: [id])
   createdAt    DateTime @default(now())
+  /// Wersja sesji — podbijana przy dezaktywacji oraz zmianie roli/klienta;
+  /// tokeny JWT z inną wersją przestają działać (unieważnianie sesji).
+  sessionVersion Int       @default(0)
+  lastLoginAt    DateTime?
+
+  @@index([clientId])
 }
 
 enum UserRole {
@@ -141,6 +148,8 @@ model MonitoringItem {
   @@index([source])
   @@index([documentDate])
   @@index([status])
+  @@index([publishedAt])
+  @@index([createdAt])
 }
 
 /// Wiele-do-wielu: dokument <-> dziedziny (dokument może dotyczyć kilku dziedzin)
@@ -152,6 +161,7 @@ model ItemDomain {
   domain   Domain @relation(fields: [domainId], references: [id], onDelete: Cascade)
 
   @@unique([itemId, domainId])
+  @@index([domainId])
 }
 
 /// Historia etapów procesu legislacyjnego dla danego dokumentu
@@ -162,6 +172,10 @@ model ItemEvent {
   label     String
   date      DateTime?
   createdAt DateTime @default(now())
+
+  @@index([itemId])
+  @@index([date])
+  @@index([createdAt])
 }
 
 /// Log przebiegu synchronizacji z zewnętrznymi źródłami
@@ -175,6 +189,9 @@ model IngestionLog {
   itemsNew    Int        @default(0)
   itemsUpdated Int       @default(0)
   errorMessage String?
+
+  @@index([startedAt])
+  @@index([source, startedAt])
 }
 
 // --- Komisje sejmowe --------------------------------------------------------
