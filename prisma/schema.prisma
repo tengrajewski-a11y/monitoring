@@ -28,6 +28,7 @@ model Domain {
   keywords     DomainKeyword[]
   items        ItemDomain[]
   clientDomains ClientDomain[]
+  watchPhrases WatchPhrase[]
 }
 
 /// Słowa kluczowe użyte do automatycznej klasyfikacji dokumentów do dziedziny
@@ -51,6 +52,7 @@ model Client {
 
   domains ClientDomain[]
   users   User[]
+  watchPhrases WatchPhrase[]
 }
 
 /// Powiązanie klient <-> dziedziny, które go interesują
@@ -90,6 +92,7 @@ enum SourceType {
   RCL
   EUR_LEX
   MEDIA
+  SOCIAL // wpisy w mediach społecznościowych (Mastodon, Bluesky, YouTube, Telegram, X, FB/IG/LinkedIn/TikTok przez agregator)
 }
 
 enum ItemKind {
@@ -102,6 +105,7 @@ enum ItemKind {
   KOMUNIKAT_UE
   WNIOSEK_UE
   ARTYKUL_MEDIALNY
+  WPIS_SOCIAL
   INNE
 }
 
@@ -134,6 +138,12 @@ model MonitoringItem {
   raw          String? // surowy JSON z API źródłowego (debug/audyt)
   isFallback   Boolean    @default(false) // true = dane demo/seed, nie z API na żywo
 
+  // --- Monitoring mediów i social media (source MEDIA / SOCIAL) ---
+  platform       String? // np. "google-news", "rss:rp", "govpl:klimat", "mastodon", "bluesky", "youtube", "telegram", "x", "apify:facebook"
+  author         String? // autor wpisu / konto (social) albo autor artykułu, jeśli znany
+  metrics        Json? // np. {"likes": 12, "shares": 3, "replies": 1, "views": 1500}
+  matchedPhrases String[] @default([]) // frazy obserwowane (WatchPhrase.phrase), które trafiły w tę pozycję
+
   domains ItemDomain[]
   events  ItemEvent[]
 
@@ -141,6 +151,8 @@ model MonitoringItem {
   @@index([source])
   @@index([documentDate])
   @@index([status])
+  @@index([platform])
+  @@index([source, publishedAt])
 }
 
 /// Wiele-do-wielu: dokument <-> dziedziny (dokument może dotyczyć kilku dziedzin)
@@ -168,6 +180,7 @@ model ItemEvent {
 model IngestionLog {
   id          String     @id @default(cuid())
   source      SourceType
+  platform    String? // dla MEDIA/SOCIAL: który konektor (np. "google-news", "mastodon")
   startedAt   DateTime   @default(now())
   finishedAt  DateTime?
   status      String // "success" | "fallback" | "error"
@@ -211,4 +224,24 @@ model CommitteeSitting {
 
   @@unique([committeeId, number])
   @@index([date])
+}
+
+// --- Monitoring mediów: frazy obserwowane ------------------------------------
+
+/// Fraza obserwowana w mediach i social media (nazwa klienta, marka, produkt,
+/// nazwisko ministra, temat). Używana do wyszukiwania (Google News, Bluesky,
+/// YouTube, X, Mastodon) oraz do oznaczania i klasyfikacji pozycji.
+model WatchPhrase {
+  id        String   @id @default(cuid())
+  phrase    String
+  clientId  String?
+  client    Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  domainId  String?
+  domain    Domain?  @relation(fields: [domainId], references: [id], onDelete: SetNull)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([active])
+  @@index([clientId])
+  @@index([domainId])
 }

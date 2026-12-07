@@ -12,6 +12,7 @@ const CONNECTORS: Record<SourceType, () => Promise<ConnectorResult>> = {
   RCL: fetchRclItems,
   EUR_LEX: fetchEurLexItems,
   MEDIA: async () => ({ items: [], isFallback: true, errorMessage: "Monitoring mediów: etap kolejny" }),
+  SOCIAL: async () => ({ items: [], isFallback: true, errorMessage: "Social media: obsługiwane przez ingestMedia() (src/lib/media/ingest.ts)" }),
 };
 
 async function upsertItem(source: SourceType, item: NormalizedItem, isFallback: boolean) {

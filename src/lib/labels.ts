@@ -15,6 +15,7 @@ export const SOURCE_LABEL: Record<SourceType, string> = {
   RCL: "RCL",
   EUR_LEX: "EUR-Lex",
   MEDIA: "Media",
+  SOCIAL: "Social media",
 };
 
 export const COMMITTEE_TYPE_LABEL: Record<string, string> = {
@@ -42,5 +43,6 @@ export const KIND_LABEL: Record<ItemKind, string> = {
   KOMUNIKAT_UE: "Komunikat UE",
   WNIOSEK_UE: "Wniosek UE",
   ARTYKUL_MEDIALNY: "Artykuł",
+  WPIS_SOCIAL: "Wpis w social media",
   INNE: "Inne",
 };
