@@ -59,7 +59,7 @@ export const DOMAINS: DomainDefinition[] = [
       "methane", "carbon border", "carbon removal", "CO2 emission", "nuclear", "biofuel",
       "heat pump",
     ],
-    euExclude: ["biocidal product", "peroxide", "animal by-products"],
+    euExclude: ["hydrogen peroxide", "biocidal product family", "animal by-products"],
     // Sama nazwa resortu („Ministra Klimatu i Środowiska”) ani płatności rolno-
     // środowiskowo-klimatyczne nie przesądzają o temacie energetyczno-klimatycznym.
     keywordExclusions: ["Ministr Klimatu", "Ministerstw Klimatu", "na rzecz klimatu"],
@@ -83,6 +83,7 @@ export const DOMAINS: DomainDefinition[] = [
       "medicinal product", "medicines", "pharmaceutical", "medical device", "in vitro diagnostic",
       "clinical trial", "public health", "health data", "health technology", "healthcare",
       "patient", "tobacco", "cancer", "vaccin", "European Medicines Agency",
+      "communicable disease", "epidemiological surveillance",
     ],
     euExclude: ["animal health", "plant health", "veterinary"],
   },
@@ -107,7 +108,7 @@ export const DOMAINS: DomainDefinition[] = [
       "artificial intelligence", "cybersecurity", "cyber resilience", "digital", "personal data",
       "electronic communications", "telecommunications", "gigabit", "online platform",
       "data act", "data governance", "electronic identification", "trust services",
-      "semiconductor", "5G", "radio spectrum", "ENISA",
+      "semiconductor", "5G", "radio spectrum", "ENISA", "online", "internet", "cyber",
     ],
     euExclude: ["digitalisation of case management", "restrictive measures against cyber-attacks"],
   },
@@ -206,4 +207,30 @@ export function explainClassification(text: string): Record<string, string[]> {
     if (hits.length > 0) out[d.slug] = hits;
   }
   return out;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Klasyfikacja tytułów angielskich (EUR-Lex)                                */
+/* ------------------------------------------------------------------------ */
+
+function euTermRegex(term: string): RegExp {
+  const words = term.trim().split(/\s+/).map(escapeRegex);
+  // Początek wyrazu, dowolna końcówka ostatniego słowa („vaccin” → „vaccines”).
+  return new RegExp(`(?<![${LETTER}])${words.join("[\\s-]+")}`, "iu");
+}
+
+const COMPILED_EU = DOMAINS.map((d) => ({
+  slug: d.slug,
+  include: d.euKeywords.map(euTermRegex),
+  exclude: (d.euExclude ?? []).map((t) => new RegExp(euTermRegex(t).source, "giu")),
+}));
+
+/** Slugi dziedzin dla angielskiego tytułu aktu UE (euKeywords minus euExclude). */
+export function classifyEuTitleToDomainSlugs(title: string): string[] {
+  if (!title) return [];
+  return COMPILED_EU.filter((d) => {
+    let text = title.replace(/\s+/g, " ");
+    for (const re of d.exclude) text = text.replace(re, " ");
+    return d.include.some((re) => re.test(text));
+  }).map((d) => d.slug);
 }
