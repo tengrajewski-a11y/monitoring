@@ -88,4 +88,6 @@ export type MediaConnectorResult = {
   /** Konektor pominięty (brak klucza/konfiguracji) — to nie jest błąd. */
   skipped?: boolean;
   skipReason?: string;
+  /** Informacja dodatkowa do logu (np. liczba płatnych wywołań i koszt). */
+  note?: string;
 };
