@@ -209,6 +209,11 @@ export async function ingestSource(source: SourceType, opts: IngestOptions = {})
     }
   }
 
+  // Gdy źródło dało dane na żywo, usuwamy wcześniejsze dane przykładowe tego źródła.
+  if (!result.isFallback && result.items.length > 0) {
+    await prisma.monitoringItem.deleteMany({ where: { source, isFallback: true } });
+  }
+
   await prisma.ingestionLog.create({
     data: {
       source,

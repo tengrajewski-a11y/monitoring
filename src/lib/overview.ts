@@ -149,6 +149,26 @@ export async function getOverview(viewer: Viewer) {
     if (ch) counts.set(ch.id, (counts.get(ch.id) ?? 0) + row._count._all);
   }
   counts.set("KOMISJE", sittingsCount);
+
+  // Dz.U. i M.P. to akty ELI importowane ze źródła SEJM — liczymy je osobno,
+  // a Sejm = procesy legislacyjne. Platformy social media — po polu `platform`.
+  const [eliMp, eliDu, plenaryStatements, byPlatform] = await Promise.all([
+    prisma.monitoringItem.count({ where: and({ source: "SEJM", kind: "AKT_MP" }) }),
+    prisma.monitoringItem.count({ where: and({ source: "SEJM", externalId: { startsWith: "sejm-eli" }, NOT: { kind: "AKT_MP" } }) }),
+    prisma.statement.count({ where: { source: "PLENARY" } }),
+    prisma.monitoringItem.groupBy({ by: ["platform"], where: and({ source: "SOCIAL" }), _count: { _all: true } }),
+  ]);
+  if (eliMp + eliDu > 0) {
+    counts.set("SEJM", Math.max(0, (counts.get("SEJM") ?? 0) - eliMp - eliDu));
+    counts.set("MP", eliMp);
+    counts.set("DZU", eliDu);
+  }
+  if (scope.all && plenaryStatements > 0) counts.set("POSIEDZENIA", plenaryStatements);
+  for (const row of byPlatform) {
+    const base = (row.platform ?? "").split(":").pop() ?? "";
+    const ch = channelForSource(base);
+    if (ch && ch.group === "social") counts.set(ch.id, (counts.get(ch.id) ?? 0) + row._count._all);
+  }
   const live = new Map<ChannelId, boolean>();
   for (const log of lastLogs) {
     const ch = channelForSource(log.source);

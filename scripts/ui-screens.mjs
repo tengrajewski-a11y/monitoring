@@ -92,7 +92,12 @@ const PAGES = [
   ["admin-uzytkownicy", "/panel-admina/uzytkownicy"],
   ["admin-klienci", "/panel-admina/klienci"],
   ["admin-dziedziny", "/panel-admina/dziedziny"],
-  ["wkrotce-sejm", "/sejm"],
+  ["sejm", "/sejm"],
+  ["sejm-szukaj", "/sejm/szukaj?q=elektrownia%20j%C4%85drowa"],
+  ["ludzie", "/ludzie"],
+  ["szukaj", "/szukaj?q=ceny%20energii%20dla%20firm"],
+  ["social", "/media?typ=SOCIAL"],
+  ["admin-frazy", "/panel-admina/frazy"],
   ["nie-znaleziono", "/nie-ma-takiej-strony"],
   ["login", "/login", { anonymous: true }],
 ].filter(([name]) => !ONLY || name.includes(ONLY));
