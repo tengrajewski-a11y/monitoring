@@ -155,14 +155,19 @@ export const DOMAIN_MEDIA_QUERIES: Record<string, { terms: string[]; hashtags: s
     euTerms: ["EU pharmaceutical", "EU health", "medical devices regulation", "European Health Data Space"],
   },
   [CYFRA]: {
-    terms: ["cyberbezpieczeństwo", "Ministerstwo Cyfryzacji", "sztuczna inteligencja", "telekomunikacja"],
+    terms: ["cyberbezpieczeństwo", "Ministerstwo Cyfryzacji", "telekomunikacja", "mObywatel"],
     hashtags: ["cyberbezpieczeństwo", "cyfryzacja", "AIAct"],
-    euTerms: ["AI Act", "Digital Services Act", "Digital Markets Act", "EU cybersecurity", "Digital Networks Act"],
+    euTerms: ["Digital Services Act", "Digital Markets Act", "EU cybersecurity", "Digital Networks Act"],
   },
   [HANDEL]: {
     terms: ["handel detaliczny", "e-commerce", "UOKiK", "sieci handlowe"],
     hashtags: ["ecommerce", "handel", "UOKiK"],
     euTerms: ["EU consumer protection", "EU e-commerce", "Digital Fairness Act", "EU retail"],
+  },
+  technologie: {
+    terms: ["sztuczna inteligencja", "centra danych", "AI Act", "półprzewodniki", "nowe technologie"],
+    hashtags: ["AI", "sztucznainteligencja", "datacenter", "AIAct"],
+    euTerms: ["AI Act", "EU data centres", "EU Chips Act", "AI gigafactories", "EuroHPC"],
   },
   tyton: {
     terms: ["wyroby tytoniowe", "e-papierosy", "saszetki nikotynowe", "akcyza na papierosy", "ustawa antytytoniowa"],

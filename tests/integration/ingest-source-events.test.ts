@@ -57,7 +57,7 @@ describe.skipIf(!hasTestDb)("import — historia etapów ze źródła", () => {
     const labels = item.events.map((e) => e.label).sort();
     expect(labels).toEqual([
       "I czytanie w komisjach",
-      "Nowa pozycja w monitoringu: I czytanie w komisjach (07.10.2026)",
+      "I czytanie w komisjach (07.10.2026)",
       "Projekt wpłynął do Sejmu",
     ]);
     const start = item.events.find((e) => e.label === "Projekt wpłynął do Sejmu")!;

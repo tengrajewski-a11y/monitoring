@@ -90,6 +90,7 @@ async function syncSourceEvents(itemId: string, events: NormalizedEvent[], isNew
     data: missing.map((e) => ({
       itemId,
       label: e.label,
+      type: "source",
       date: e.date ?? null,
       createdAt: isNewItem && e.date && e.date < now ? e.date : now,
     })),
@@ -163,7 +164,9 @@ async function upsertItem(
     await prisma.itemEvent.create({
       data: {
         itemId: saved.id,
-        label: `Nowa pozycja w monitoringu${item.stage ? `: ${item.stage}` : ""}`,
+        // Krótka etykieta — „nowość” pokazuje znaczek w UI (type "new").
+        label: item.stage || "Dodano do monitoringu",
+        type: "new",
         date: now,
         createdAt: now,
       },
@@ -172,13 +175,14 @@ async function upsertItem(
     // brak dodatkowego alertu
   } else if (item.stage && item.stage !== existing.stage) {
     await prisma.itemEvent.create({
-      data: { itemId: saved.id, label: item.stage, date: now },
+      data: { itemId: saved.id, label: item.stage, type: "stage", date: now },
     });
   } else if (item.status !== existing.status) {
     await prisma.itemEvent.create({
       data: {
         itemId: saved.id,
-        label: `Zmiana statusu: ${STATUS_LABEL[item.status]}`,
+        label: STATUS_LABEL[item.status],
+        type: "status",
         date: now,
       },
     });

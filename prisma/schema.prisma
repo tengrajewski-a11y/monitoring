@@ -183,6 +183,9 @@ model ItemEvent {
   itemId    String
   item      MonitoringItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
   label     String
+  /// Rodzaj zdarzenia: "new" (nowa pozycja), "stage" (nowy etap), "status" (zmiana statusu),
+  /// "source" (historia ze źródła, np. etapy procesu sejmowego). UI rysuje go jako znaczek.
+  type      String?
   date      DateTime?
   createdAt DateTime @default(now())
 

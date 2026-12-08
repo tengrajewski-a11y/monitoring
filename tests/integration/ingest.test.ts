@@ -47,7 +47,7 @@ describe.skipIf(!hasTestDb)("import danych (ingestSource) — idempotencja i zda
     expect(await prisma.itemDomain.count()).toBe(3);
     const events = await prisma.itemEvent.findMany();
     expect(events).toHaveLength(2);
-    expect(events.every((e) => e.label.startsWith("Nowa pozycja w monitoringu"))).toBe(true);
+    expect(events.every((e) => e.type === "new")).toBe(true);
     expect(await prisma.ingestionLog.count({ where: { source: "SEJM", status: "success" } })).toBe(1);
   });
 
@@ -81,14 +81,14 @@ describe.skipIf(!hasTestDb)("import danych (ingestSource) — idempotencja i zda
       where: { source_externalId: { source: "SEJM", externalId: "A" } },
       include: { events: { orderBy: { createdAt: "asc" } } },
     });
-    expect(a.events.map((e) => e.label)).toEqual(["Nowa pozycja w monitoringu: I czytanie", "II czytanie"]);
+    expect(a.events.map((e) => [e.type, e.label])).toEqual([["new", "I czytanie"], ["stage", "II czytanie"]]);
 
     const b = await prisma.monitoringItem.findUniqueOrThrow({
       where: { source_externalId: { source: "SEJM", externalId: "B" } },
       include: { events: { orderBy: { createdAt: "asc" } }, domains: { include: { domain: true } } },
     });
     expect(b.status).toBe("PRZYJETY");
-    expect(b.events.at(-1)?.label).toMatch(/^Zmiana statusu:/);
+    expect(b.events.at(-1)?.type).toBe("status");
     expect(b.domains.map((d) => d.domain.slug)).toEqual(["zdrowie"]);
   });
 
