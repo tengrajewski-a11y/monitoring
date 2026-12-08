@@ -3,6 +3,19 @@
  * klasyfikacji dokumentów pobranych z Sejmu, RCL i EUR-Lex.
  *
  * Dodanie nowej dziedziny: dopisz wpis tutaj, uruchom `npm run db:seed`.
+ *
+ * Zasady dopasowania słów kluczowych (`keywords`, polskie):
+ *  - słowo kluczowe to RDZEŃ dopasowywany od POCZĄTKU wyrazu, bez względu na
+ *    wielkość liter („refundac” pasuje do „refundacji”, ale nie do „przyrefundac…”),
+ *  - frazy wielowyrazowe dopasowywane są wyraz po wyrazie, każdy jako rdzeń
+ *    („wyrob medyczn” pasuje do „wyrobów medycznych”),
+ *  - słowa krótkie (≤ 4 znaki, np. „OZE”, „NFZ”, „lek”, „leki”) oraz skrótowce
+ *    pisane wielkimi literami muszą wystąpić jako CAŁY wyraz — dzięki temu
+ *    „lek” nie łapie „elektronicznej” ani „lekcyjnego”, a „OZE” nie łapie „może”.
+ *
+ * `euKeywords` (angielskie) służą do zapytań SPARQL do EUR-Lex i są
+ * dopasowywane jako wyrażenie regularne bez rozróżniania wielkości liter;
+ * `euExclude` wycina typowe fałszywe trafienia.
  */
 
 export type DomainDefinition = {
@@ -13,8 +26,12 @@ export type DomainDefinition = {
   icon: string;
   order: number;
   keywords: string[];
-  /** Angielskie terminy używane do wyszukiwania w EUR-Lex/CELLAR (metadane UE są w j. angielskim). */
+  /** Angielskie terminy używane do wyszukiwania w EUR-Lex/CELLAR (tytuły angielskie). */
   euKeywords: string[];
+  /** Angielskie frazy wykluczające (fałszywe trafienia w tytułach EUR-Lex). */
+  euExclude?: string[];
+  /** Polskie frazy usuwane z tekstu przed dopasowaniem (np. „handel ludźmi” ≠ handel). */
+  keywordExclusions?: string[];
 };
 
 export const DOMAINS: DomainDefinition[] = [
@@ -27,12 +44,28 @@ export const DOMAINS: DomainDefinition[] = [
     icon: "bolt",
     order: 1,
     keywords: [
-      "energi", "energetyczn", "OZE", "odnawialn", "fotowoltaik", "wiatrak",
-      "elektrowni", "gaz ziemn", "sieć przesyłow", "klimat", "emisj", "ETS",
-      "dekarbonizacj", "wodór", "sieci elektroenergetyczne", "efektywność energetyczna",
-      "magazynowanie energii", "ciepłownictwo", "węgiel",
+      "energi", "energetyk", "energetyczn", "elektroenergetyczn", "energochłonn", "OZE", "odnawialn",
+      "fotowoltai", "wiatrow", "wiatrak", "elektrowni", "elektrociepłowni", "ciepłownic",
+      "ciepła systemow", "gaz ziemn", "gazow", "biogaz", "biometan", "wodór", "wodor",
+      "paliw", "klimat", "emisji gaz", "emisji CO2", "emisji zanieczyszcz", "emisjami gaz",
+      "niskoemisyjn", "zeroemisyjn", "bezemisyjn", "ETS", "uprawnie do emisji",
+      "dekarbonizac", "magazyn energii", "magazynowani energii", "efektywnoś energetyczn",
+      "węgiel", "węgla", "węglow", "elektromobilnoś", "pomp ciepła",
+      "sieci przesyłow", "sieci dystrybucyjn", "Urzęd Regulacji Energetyki",
     ],
-    euKeywords: ["energy", "renewable", "emissions trading", "climate", "decarbonisation", "hydrogen"],
+    euKeywords: [
+      "energy", "renewable", "electricity", "natural gas", "gas market", "emission allowance",
+      "emissions trading", "greenhouse gas", "climate", "decarbonis", "decarboniz", "hydrogen",
+      "methane", "carbon border", "carbon removal", "CO2 emission", "nuclear", "biofuel",
+      "heat pump",
+    ],
+    euExclude: ["hydrogen peroxide", "biocidal product family", "animal by-products"],
+    // Sama nazwa resortu („Ministra Klimatu i Środowiska”) ani płatności rolno-
+    // środowiskowo-klimatyczne nie przesądzają o temacie energetyczno-klimatycznym.
+    keywordExclusions: [
+      "Ministr Klimatu", "Ministerstw Klimatu", "na rzecz klimatu", "rolno-środowiskowo-klimatyczn",
+      "zjawisk klimatyczn", "lecznicze klimatu",
+    ],
   },
   {
     slug: "zdrowie-i-farmacja",
@@ -43,11 +76,24 @@ export const DOMAINS: DomainDefinition[] = [
     icon: "cross",
     order: 2,
     keywords: [
-      "zdrowi", "farmaceut", "lek", "refundacj", "wyrob medyczn", "apteka",
-      "aptekarsk", "badania klinicz", "NFZ", "świadczeni zdrowotn", "szpital",
-      "pacjent", "epidemi", "sanitarn", "medyczn", "psychoaktywn",
+      "zdrowi", "zdrowotn", "farmaceut", "farmacj", "lek", "leki", "leków", "lekami", "lekom",
+      "lecznic", "leczeni", "refundac", "wyrob medyczn", "aptek", "badani klinicz", "NFZ",
+      "szpital", "pacjent", "epidemi", "sanitarn", "medyczn", "psychoaktywn", "lekarz",
+      "lekarsk", "pielęgniar", "szczepi", "zakaże", "zakaźn", "psychiatr", "psychoterap",
+      "onkolog", "nowotwor", "transplant", "ratownictw medyczn", "Rzecznik Praw Pacjenta",
     ],
-    euKeywords: ["pharmaceutical", "medicinal product", "medical device", "health", "clinical trial"],
+    euKeywords: [
+      "medicinal product", "medicines", "pharmaceutical", "medical device", "in vitro diagnostic",
+      "clinical trial", "public health", "health data", "health technology", "healthcare",
+      "patient", "tobacco", "cancer", "vaccin", "European Medicines Agency",
+      "communicable disease", "epidemiological surveillance",
+    ],
+    euExclude: ["animal health", "plant health", "veterinary"],
+    // Weterynaria (zdrowie zwierząt, lekarze weterynarii) to nie ochrona zdrowia ludzi.
+    keywordExclusions: [
+      "zdrow zwierząt", "lekarz weterynari", "lekarsko-weterynaryjn", "leczniczych weterynaryjn",
+      "leczniczymi weterynaryjn", "weterynaryjn produktów leczniczych",
+    ],
   },
   {
     slug: "cyfryzacja-i-telekomunikacja",
@@ -58,12 +104,22 @@ export const DOMAINS: DomainDefinition[] = [
     icon: "cpu",
     order: 3,
     keywords: [
-      "cyfryzacj", "telekomunikacyjn", "cyberbezpieczeństw", "sztuczn inteligencj",
-      "AI Act", "dane osobow", "RODO", "usługi cyfrow", "sieci telekomunikacyjne",
-      "łączności elektronicznej", "informatyzacj", "e-usług", "domena internetow",
-      "platform cyfrow", "DSA", "DMA", "NIS2", "krajowy system cyberbezpieczeństwa",
+      "cyfryzac", "cyfrow", "telekomunikac", "cyber", "sztuczn inteligencj", "AI Act",
+      "dan osobow", "RODO", "usług cyfrow", "sieci telekomunikac", "komunikacj elektroniczn",
+      "łącznoś elektroniczn", "informatyzac", "teleinformatyczn", "e-usług", "domen internetow",
+      "internet", "internec", "drog elektroniczn", "przetwarzani danych", "platform cyfrow", "platform internetow", "DSA", "DMA", "NIS2",
+      "krajow system cyberbezpieczeństwa", "podpis elektroniczn", "doręcze elektroniczn",
+      "identyfikacj elektroniczn", "usług zaufania", "mObywatel", "półprzewodnik",
+      "chmur obliczeniow", "5G", "radiokomunikac", "Przeznaczeń Częstotliwości",
+      "rezerwacj częstotliwoś", "częstotliwości radiow", "urządze radiow",
     ],
-    euKeywords: ["artificial intelligence", "cybersecurity", "digital services", "data protection", "telecommunications", "electronic communications"],
+    euKeywords: [
+      "artificial intelligence", "cybersecurity", "cyber resilience", "digital", "personal data",
+      "electronic communications", "telecommunications", "gigabit", "online platform",
+      "data act", "data governance", "electronic identification", "trust services",
+      "semiconductor", "5G", "radio spectrum", "ENISA", "online", "internet", "cyber",
+    ],
+    euExclude: ["digitalisation of case management", "restrictive measures against cyber-attacks"],
   },
   {
     slug: "handel-i-e-commerce",
@@ -74,23 +130,116 @@ export const DOMAINS: DomainDefinition[] = [
     icon: "shopping-bag",
     order: 4,
     keywords: [
-      "handel", "handlu", "e-commerce", "sprzedaż", "konsument", "konsumenck",
-      "platform sprzedażow", "płatnośc", "reklamacj", "umow zawieran na odległość",
-      "handlu detaliczn", "handlu hurtow", "marketplace", "opakowani", "logistyk",
-      "sieci handlow", "niedziele handlow", "podatek od sprzedaży detalicznej",
+      "handel", "handlu", "e-commerce", "konsument", "konsumenck", "wysyłkow",
+      "sprzedaż na odległoś", "sprzedaży na odległoś", "sprzedaż internetow",
+      "sprzedaży internetow", "kas rejestrując", "drog elektroniczn", "jakoś handlow",
+      "platform sprzedażow", "płatnicz", "reklam", "zawieran na odległoś", "detaliczn",
+      "sprzedaż hurtow", "sprzedaży hurtow", "hurtowni", "marketplace", "opakowa", "kaucyjn", "logistyk", "sieci handlow",
+      "praktyk handlow", "nieuczciw konkurenc", "pocztow", "przesył kurierski",
+      "Urzęd Ochrony Konkurencji i Konsumentów", "UOKiK", "ochron konkurencj",
+      "bezpieczeństw produkt", "nadzor rynk",
     ],
-    euKeywords: ["consumer protection", "electronic commerce", "digital markets", "retail trade", "distance selling"],
+    euKeywords: [
+      "consumer", "e-commerce", "electronic commerce", "online marketplace", "distance contract",
+      "retail", "payment services", "instant payment", "late payment", "packaging",
+      "product safety", "unfair commercial", "customs code", "customs duty relief",
+      "low-value consignment", "market surveillance", "parcel delivery",
+    ],
+    euExclude: ["final consumers of fuels"],
+    keywordExclusions: ["handl ludźmi", "handel ludźmi"],
   },
 ];
 
-export function classifyTextToDomainSlugs(text: string): string[] {
-  const normalized = text.toLowerCase();
-  const matches: string[] = [];
-  for (const domain of DOMAINS) {
-    const hit = domain.keywords.some((kw) =>
-      normalized.includes(kw.toLowerCase()),
-    );
-    if (hit) matches.push(domain.slug);
+/* ------------------------------------------------------------------------ */
+/* Klasyfikacja tekstów polskich                                             */
+/* ------------------------------------------------------------------------ */
+
+const LETTER = "\\p{L}\\p{N}";
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isWholeWordKeyword(kw: string): boolean {
+  const word = kw.trim();
+  if (word.includes(" ")) return false;
+  if (word.length <= 4) return true;
+  // Skrótowce: OZE, NFZ, RODO, UOKiK, NIS2 — całe wyrazy, z rozróżnieniem prefiksu.
+  return /^[A-ZĄĆĘŁŃÓŚŹŻ0-9][A-ZĄĆĘŁŃÓŚŹŻ0-9a-z]*$/.test(word) && /[A-Z].*[A-Z]/.test(word);
+}
+
+/** Buduje wyrażenie regularne dla jednego słowa kluczowego (patrz zasady na górze pliku). */
+export function keywordToRegex(kw: string): RegExp {
+  const trimmed = kw.trim();
+  if (isWholeWordKeyword(trimmed)) {
+    return new RegExp(`(?<![${LETTER}])${escapeRegex(trimmed)}(?![${LETTER}])`, "iu");
   }
-  return matches;
+  const words = trimmed.split(/\s+/).map((w) => `${escapeRegex(w)}[${LETTER}-]*`);
+  return new RegExp(`(?<![${LETTER}])${words.join("[\\s\\u00a0]+")}`, "iu");
+}
+
+type CompiledDomain = {
+  slug: string;
+  keywords: Array<{ term: string; re: RegExp }>;
+  exclusions: RegExp[];
+};
+
+const COMPILED: CompiledDomain[] = DOMAINS.map((d) => ({
+  slug: d.slug,
+  keywords: d.keywords.map((term) => ({ term, re: keywordToRegex(term) })),
+  exclusions: (d.keywordExclusions ?? []).map(
+    (phrase) => new RegExp(keywordToRegex(phrase).source, "giu"),
+  ),
+}));
+
+function prepare(text: string, domain: CompiledDomain): string {
+  let out = text.replace(/\s+/g, " ");
+  for (const re of domain.exclusions) out = out.replace(re, " ");
+  return out;
+}
+
+/** Zwraca slugi dziedzin, których słowa kluczowe występują w tekście. */
+export function classifyTextToDomainSlugs(text: string): string[] {
+  if (!text) return [];
+  return COMPILED.filter((d) => {
+    const prepared = prepare(text, d);
+    return d.keywords.some(({ re }) => re.test(prepared));
+  }).map((d) => d.slug);
+}
+
+/** Do diagnostyki/testów: które słowa kluczowe zadziałały dla danego tekstu. */
+export function explainClassification(text: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const d of COMPILED) {
+    const prepared = prepare(text, d);
+    const hits = d.keywords.filter(({ re }) => re.test(prepared)).map(({ term }) => term);
+    if (hits.length > 0) out[d.slug] = hits;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Klasyfikacja tytułów angielskich (EUR-Lex)                                */
+/* ------------------------------------------------------------------------ */
+
+function euTermRegex(term: string): RegExp {
+  const words = term.trim().split(/\s+/).map(escapeRegex);
+  // Początek wyrazu, dowolna końcówka ostatniego słowa („vaccin” → „vaccines”).
+  return new RegExp(`(?<![${LETTER}])${words.join("[\\s-]+")}`, "iu");
+}
+
+const COMPILED_EU = DOMAINS.map((d) => ({
+  slug: d.slug,
+  include: d.euKeywords.map(euTermRegex),
+  exclude: (d.euExclude ?? []).map((t) => new RegExp(euTermRegex(t).source, "giu")),
+}));
+
+/** Slugi dziedzin dla angielskiego tytułu aktu UE (euKeywords minus euExclude). */
+export function classifyEuTitleToDomainSlugs(title: string): string[] {
+  if (!title) return [];
+  return COMPILED_EU.filter((d) => {
+    let text = title.replace(/\s+/g, " ");
+    for (const re of d.exclude) text = text.replace(re, " ");
+    return d.include.some((re) => re.test(text));
+  }).map((d) => d.slug);
 }

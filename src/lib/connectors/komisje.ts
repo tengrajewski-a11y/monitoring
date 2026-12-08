@@ -1,36 +1,60 @@
+import { errorMessage, envInt, fetchJson, mapWithConcurrency } from "./http";
+import { parseDateOnly, parseWarsawDateTime } from "./dates";
+import { cleanText, htmlToText } from "./text";
+import { resolveSejmTerm } from "./sejm";
+
 /**
  * Konektor do komisji sejmowych i ich posiedzeń, poprzez oficjalne API
  * Sejmu RP (https://api.sejm.gov.pl/).
  *
  * Wykorzystywane endpointy:
- *  - GET /sejm/term{term}/committees                  — lista komisji
- *  - GET /sejm/term{term}/committees/{code}/sittings   — posiedzenia (relacje) danej komisji
+ *  - GET /sejm/term{term}/committees                  — lista komisji (z datą rozwiązania)
+ *  - GET /sejm/term{term}/committees/{code}/sittings   — posiedzenia danej komisji
+ *    (porządek obrad w HTML, `startDateTime` w czasie warszawskim, `video[].playerLink`)
  *
- * Podobnie jak inne konektory: parsowanie jest defensywne, a w razie
- * niepowodzenia sieciowego/parsowania zwracane są dane przykładowe
- * (isFallback: true).
+ * Zakres: wszystkie komisje kadencji, posiedzenia z ostatnich COMMITTEE_SITTINGS_MONTHS
+ * miesięcy (domyślnie 3) oraz wszystkie zaplanowane. Zapytania o posiedzenia
+ * wykonywane są równolegle (maks. 4 naraz) z limitem czasu i ponawianiem.
+ *
+ * W razie niepowodzenia pobrania listy komisji zwracane są dane przykładowe
+ * (isFallback: true). Stenogramy/transkrypcje nie są tu pobierane.
  */
 
 const API_BASE = "https://api.sejm.gov.pl";
-const CURRENT_TERM = 10;
-/** Limit liczby komisji, dla których pobieramy pełną listę posiedzeń (żeby nie robić dziesiątek zapytań na każdy import). */
-const MAX_COMMITTEES_WITH_SITTINGS = 12;
+const KOMISJE_CONCURRENCY = 4;
 
-type RawCommittee = {
+export type RawCommittee = {
   code?: string;
   name?: string;
   nameGenitive?: string;
   type?: string;
   scope?: string;
   phone?: string;
+  appointmentDate?: string;
+  dismissalDate?: string;
 };
 
-type RawSitting = {
+export type RawSittingVideo = {
+  playerLink?: string;
+  videoLink?: string;
+  unid?: string;
+};
+
+export type RawSitting = {
   num?: number;
+  code?: string;
   date?: string;
+  startDateTime?: string;
+  endDateTime?: string;
   agenda?: string;
-  remoteAudioVideoRecording?: { URL?: string } | string;
+  status?: string;
+  room?: string;
+  remote?: boolean;
   closed?: boolean;
+  comments?: string;
+  notes?: string;
+  jointWith?: Array<{ code?: string; num?: number }>;
+  video?: RawSittingVideo[];
 };
 
 export type NormalizedCommittee = {
@@ -40,6 +64,8 @@ export type NormalizedCommittee = {
   type?: string;
   scope?: string;
   phone?: string;
+  /** false = komisja rozwiązana (`dismissalDate` w przeszłości). */
+  active: boolean;
 };
 
 export type NormalizedSitting = {
@@ -57,88 +83,112 @@ export type KomisjeResult = {
   errorMessage?: string;
 };
 
-async function fetchJson<T>(url: string, timeoutMs = 15_000): Promise<T> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-    return (await res.json()) as T;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-function mapCommittee(c: RawCommittee): NormalizedCommittee | null {
-  if (!c.code || !c.name) return null;
+export function mapCommittee(c: RawCommittee, now = new Date()): NormalizedCommittee | null {
+  const code = cleanText(c.code);
+  const name = cleanText(c.name);
+  if (!code || !name) return null;
+  const dismissed = parseDateOnly(c.dismissalDate);
   return {
-    code: c.code,
-    name: c.name,
-    nameGenitive: c.nameGenitive,
-    type: c.type,
-    scope: c.scope,
-    phone: c.phone,
+    code,
+    name,
+    nameGenitive: cleanText(c.nameGenitive),
+    type: cleanText(c.type),
+    scope: cleanText(c.scope),
+    phone: cleanText(c.phone),
+    active: !dismissed || dismissed.getTime() > now.getTime(),
   };
 }
 
-function mapSitting(committeeCode: string, s: RawSitting): NormalizedSitting | null {
-  if (s.num == null) return null;
-  const remoteUrl =
-    typeof s.remoteAudioVideoRecording === "string"
-      ? s.remoteAudioVideoRecording
-      : s.remoteAudioVideoRecording?.URL;
+/**
+ * Porządek obrad (HTML z `<div class="agenda-indent-N">`) → czysty tekst, jeden punkt
+ * w linii; uwagi o zmianie porządku / trybie zwołania i posiedzenie wspólne dopisywane na końcu.
+ */
+export function cleanAgenda(s: RawSitting): string | undefined {
+  const lines: string[] = [];
+  const agenda = htmlToText(s.agenda);
+  if (agenda) lines.push(agenda);
+  const joint = (s.jointWith ?? []).map((j) => j.code).filter(Boolean);
+  if (joint.length > 0) lines.push(`Posiedzenie wspólne z: ${joint.join(", ")}.`);
+  const remarks = [htmlToText(s.comments), htmlToText(s.notes)].filter(Boolean);
+  if (remarks.length > 0) lines.push(`Uwagi: ${remarks.join(" ")}`);
+  if (s.status === "PLANNED" && s.remote) lines.push("Posiedzenie zdalne.");
+  return lines.length > 0 ? lines.join("\n") : undefined;
+}
 
+/** Link do transmisji/nagrania: strona odtwarzacza Sejmu (stabilniejsza niż strumień m3u8). */
+export function sittingVideoUrl(s: RawSitting): string | undefined {
+  const video = s.video?.find((v) => v.playerLink || v.videoLink);
+  return cleanText(video?.playerLink) ?? cleanText(video?.videoLink);
+}
+
+export function mapSitting(committeeCode: string, s: RawSitting): NormalizedSitting | null {
+  if (typeof s.num !== "number" || !Number.isFinite(s.num)) return null;
   return {
     committeeCode,
     number: s.num,
-    date: s.date ? new Date(s.date) : undefined,
-    agenda: s.agenda,
-    remoteUrl,
+    date: parseWarsawDateTime(s.startDateTime) ?? parseDateOnly(s.date),
+    agenda: cleanAgenda(s),
+    remoteUrl: sittingVideoUrl(s),
   };
 }
 
+/** Posiedzenia z ostatnich `months` miesięcy oraz wszystkie przyszłe/zaplanowane. */
+export function isRecentOrUpcoming(s: NormalizedSitting, now: Date, months: number): boolean {
+  if (!s.date) return false;
+  const cutoff = new Date(now);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - months);
+  return s.date.getTime() >= cutoff.getTime();
+}
+
 export async function fetchKomisje(): Promise<KomisjeResult> {
+  const now = new Date();
+  const months = envInt("COMMITTEE_SITTINGS_MONTHS", 3);
   try {
-    const rawCommittees = await fetchJson<RawCommittee[]>(
-      `${API_BASE}/sejm/term${CURRENT_TERM}/committees`,
-    );
+    const term = await resolveSejmTerm();
+    // API Sejmu bywa chwilowo przeciążone (HTTP 503) — więcej ponowień z dłuższym odstępem.
+    const rawCommittees = await fetchJson<RawCommittee[]>(`${API_BASE}/sejm/term${term}/committees`, {
+      timeoutMs: 20_000,
+      retries: 4,
+      backoffMs: 2_000,
+    });
+    if (!Array.isArray(rawCommittees)) throw new Error("Nieoczekiwany format listy komisji (oczekiwano tablicy)");
     const committees = rawCommittees
-      .map(mapCommittee)
+      .map((c) => mapCommittee(c, now))
       .filter((c): c is NormalizedCommittee => c !== null);
 
     if (committees.length === 0) {
       throw new Error("API zwróciło pustą listę komisji — prawdopodobna zmiana kontraktu API");
     }
 
-    const sittingsPerCommittee = await Promise.all(
-      committees.slice(0, MAX_COMMITTEES_WITH_SITTINGS).map(async (c) => {
-        try {
-          const raw = await fetchJson<RawSitting[]>(
-            `${API_BASE}/sejm/term${CURRENT_TERM}/committees/${c.code}/sittings`,
-          );
-          return raw
-            .map((s) => mapSitting(c.code, s))
-            .filter((s): s is NormalizedSitting => s !== null);
-        } catch {
-          return [] as NormalizedSitting[];
-        }
-      }),
-    );
+    const failed: string[] = [];
+    const sittingsPerCommittee = await mapWithConcurrency(committees, KOMISJE_CONCURRENCY, async (c) => {
+      try {
+        const raw = await fetchJson<RawSitting[]>(
+          `${API_BASE}/sejm/term${term}/committees/${encodeURIComponent(c.code)}/sittings`,
+          { timeoutMs: 20_000 },
+        );
+        return (Array.isArray(raw) ? raw : [])
+          .map((s) => mapSitting(c.code, s))
+          .filter((s): s is NormalizedSitting => s !== null && isRecentOrUpcoming(s, now, months));
+      } catch {
+        failed.push(c.code);
+        return [] as NormalizedSitting[];
+      }
+    });
 
     return {
       committees,
       sittings: sittingsPerCommittee.flat(),
       isFallback: false,
+      errorMessage:
+        failed.length > 0 ? `Nie udało się pobrać posiedzeń komisji: ${failed.join(", ")}` : undefined,
     };
   } catch (err) {
     const fallback = komisjeFallbackData();
     return {
       ...fallback,
       isFallback: true,
-      errorMessage: err instanceof Error ? err.message : String(err),
+      errorMessage: errorMessage(err),
     };
   }
 }
@@ -156,6 +206,7 @@ export function komisjeFallbackData(): { committees: NormalizedCommittee[]; sitt
       type: "STANDING",
       scope: "Energetyka, transformacja energetyczna, nadzór właścicielski nad spółkami Skarbu Państwa.",
       phone: "22 694 19 34",
+      active: true,
     },
     {
       code: "ZDR",
@@ -164,6 +215,7 @@ export function komisjeFallbackData(): { committees: NormalizedCommittee[]; sitt
       type: "STANDING",
       scope: "Ochrona zdrowia, polityka lekowa, system opieki zdrowotnej.",
       phone: "22 694 18 08",
+      active: true,
     },
     {
       code: "CNG",
@@ -172,6 +224,7 @@ export function komisjeFallbackData(): { committees: NormalizedCommittee[]; sitt
       type: "STANDING",
       scope: "Cyfryzacja administracji, cyberbezpieczeństwo, telekomunikacja.",
       phone: "22 694 19 12",
+      active: true,
     },
     {
       code: "GOS",
@@ -180,6 +233,7 @@ export function komisjeFallbackData(): { committees: NormalizedCommittee[]; sitt
       type: "STANDING",
       scope: "Handel, przedsiębiorczość, prawo konsumenckie.",
       phone: "22 694 18 65",
+      active: true,
     },
   ];
 

@@ -1,0 +1,88 @@
+[
+ {
+  "appointmentDate": "2023-11-21",
+  "code": "ESK",
+  "compositionDate": "2023-11-21",
+  "members": [
+   {
+    "club": "PiS",
+    "firstName": "Marek",
+    "function": "przewodniczący",
+    "id": 360,
+    "joinDate": "2023-11-21",
+    "lastFirstName": "Suski Marek",
+    "lastName": "Suski"
+   },
+   {
+    "club": "PiS",
+    "firstName": "Iwona",
+    "id": 7,
+    "joinDate": "2023-11-21",
+    "lastFirstName": "Arent Iwona",
+    "lastName": "Arent"
+   }
+  ],
+  "name": "Komisja do Spraw Energii, Klimatu i Aktywów Państwowych",
+  "nameGenitive": "Komisji do Spraw Energii, Klimatu i Aktywów Państwowych",
+  "phone": "(22) 694-10-78, 694-19-64",
+  "scope": "Do zakresu działania Komisji należą sprawy polityki energetycznej państwa, w tym sprawy funkcjonowania otwartego zintegrowanego rynku energii i mechanizmów zapewnienia bezpieczeństwa energetycznego państwa oraz sprawy gospodarki surowcami mineralnymi o charakterze paliw kopalnych, sprawy klimatu a także sprawy przekształceń form własności, w tym głównie sektora państwowego, oraz nadzoru nad własnością publiczną w gospodarce.",
+  "type": "STANDING"
+ },
+ {
+  "appointmentDate": "2026-02-13",
+  "code": "NON",
+  "compositionDate": "2026-02-27",
+  "dismissalDate": "2026-09-30",
+  "members": [
+   {
+    "club": "PiS",
+    "firstName": "Maria",
+    "id": 202,
+    "joinDate": "2026-02-27",
+    "lastFirstName": "Kurowska Maria",
+    "lastName": "Kurowska"
+   },
+   {
+    "club": "PiS",
+    "firstName": "Grzegorz",
+    "id": 216,
+    "joinDate": "2026-02-27",
+    "lastFirstName": "Lorek Grzegorz",
+    "lastName": "Lorek"
+   }
+  ],
+  "name": "Komisja Nadzwyczajna do rozpatrzenia projektów ustaw dotyczących statusu osoby najbliższej w związku i umowy o wspólnym pożyciu",
+  "nameGenitive": "Komisji Nadzwyczajnej do rozpatrzenia projektów ustaw dotyczących statusu osoby najbliższej w związku i umowy o wspólnym pożyciu",
+  "phone": "(22) 694-16-84",
+  "type": "EXTRAORDINARY"
+ },
+ {
+  "appointmentDate": "2023-11-21",
+  "code": "ZDR",
+  "compositionDate": "2023-11-21",
+  "members": [
+   {
+    "club": "PiS",
+    "firstName": "Bolesław",
+    "id": 288,
+    "joinDate": "2023-11-21",
+    "lastFirstName": "Piecha Bolesław",
+    "lastName": "Piecha"
+   },
+   {
+    "club": "PiS",
+    "firstName": "Katarzyna",
+    "function": "zastępca przewodniczącego",
+    "id": 353,
+    "joinDate": "2023-11-29",
+    "lastFirstName": "Sójka Katarzyna",
+    "lastName": "Sójka"
+   }
+  ],
+  "name": "Komisja Zdrowia",
+  "nameGenitive": "Komisji Zdrowia",
+  "phone": "(22) 694-10-20,  694-21-03, 694-18-27",
+  "scope": "Do zakresu działania Komisji należą sprawy ochrony zdrowia.",
+  "type": "STANDING"
+ }
+]

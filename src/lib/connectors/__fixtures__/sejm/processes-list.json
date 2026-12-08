@@ -1,0 +1,250 @@
+[
+ {
+  "ELI": "MP/2023/1261",
+  "UE": "NO",
+  "address": "WMP20230001261",
+  "changeDate": "2023-11-14T11:44:49",
+  "closureDate": "2023-11-13",
+  "displayAddress": "M.P. 2023 poz. 1261",
+  "documentDate": "2023-11-13",
+  "documentType": "projekt uchwały",
+  "documentTypeEnum": "DRAFT_RESOLUTION",
+  "links": [
+   {
+    "href": "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WMP20230001261",
+    "rel": "isap"
+   },
+   {
+    "href": "https://eli.gov.pl/eli/MP/2023/1261/ogl",
+    "rel": "eli"
+   },
+   {
+    "href": "https://api.sejm.gov.pl/eli/acts/MP/2023/1261",
+    "rel": "eli-api"
+   }
+  ],
+  "number": "1",
+  "passed": true,
+  "printsConsideredJointly": [
+   "2"
+  ],
+  "processStartDate": "2023-11-13",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Poselski projekt uchwały w sprawie ustalenia liczby wicemarszałków Sejmu Rzeczypospolitej Polskiej",
+  "titleFinal": "w sprawie ustalenia liczby wicemarszałków Sejmu",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2023-11-21T14:58:49"
+ },
+ {
+  "ELI": "DU/2026/1607",
+  "UE": "NO",
+  "address": "WDU20260001607",
+  "changeDate": "2026-12-07T10:05:24",
+  "closureDate": "2026-10-22",
+  "description": "projekt dotyczy wprowadzenia większej jawności konkursów na udzielanie świadczeń zdrowotnych oraz zawieranych umów. Podmioty lecznicze będą publikować m.in. informacje o konkursach, ich wynikach oraz warunkach finansowych ofert. Dane będą udostępniane na stronach internetowych, jak i w centralnej aplikacji",
+  "displayAddress": "Dz.U. 2026 poz. 1607",
+  "documentDate": "2026-09-23",
+  "documentType": "projekt ustawy",
+  "documentTypeEnum": "BILL",
+  "links": [
+   {
+    "href": "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20260001607",
+    "rel": "isap"
+   },
+   {
+    "href": "https://eli.gov.pl/eli/DU/2026/1607/ogl",
+    "rel": "eli"
+   },
+   {
+    "href": "https://api.sejm.gov.pl/eli/acts/DU/2026/1607",
+    "rel": "eli-api"
+   }
+  ],
+  "number": "3144",
+  "passed": true,
+  "processStartDate": "2026-09-23",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Rządowy projekt ustawy o zmianie ustawy o działalności leczniczej oraz ustawy o systemie informacji w ochronie zdrowia",
+  "titleFinal": "o zmianie ustawy o działalności leczniczej oraz ustawy o systemie informacji w ochronie zdrowia",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2026-12-07T10:05:48"
+ },
+ {
+  "UE": "NO",
+  "changeDate": "2026-12-07T10:28:20",
+  "closureDate": "2026-12-04",
+  "description": "projekt dotyczy przeprowadzenia reformy Polskiej Akademii Nauk (PAN), która ma usprawnić jej funkcjonowanie, uprościć strukturę organizacyjną i zwiększyć przejrzystość zarządzania. Zmiany obejmą m.in. zasady członkostwa w Akademii, kompetencje jej organów, funkcjonowanie instytutów naukowych oraz prawa i obowiązki pracowników.",
+  "documentDate": "2026-11-26",
+  "documentType": "projekt ustawy",
+  "documentTypeEnum": "BILL",
+  "links": [],
+  "number": "3407",
+  "passed": true,
+  "processStartDate": "2026-11-26",
+  "shortenProcedure": true,
+  "term": 10,
+  "title": "Rządowy projekt ustawy o zmianie ustawy o Polskiej Akademii Nauk oraz niektórych innych ustaw",
+  "titleFinal": "o zmianie ustawy o Polskiej Akademii Nauk oraz niektórych innych ustaw",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2026-12-02T13:07:49"
+ },
+ {
+  "UE": "NO",
+  "changeDate": "2026-12-03T21:17:52",
+  "closureDate": "2026-12-03",
+  "description": "projekt dotyczy zmiany modelu prawnej regulacji łowiectwa poprzez zwiększenie bezpieczeństwa społecznego w związku z prowadzonymi polowaniami; zwiększenie udziału społeczeństwa w decydowaniu o kształcie i sposobie wykonywania gospodarki łowieckiej; ograniczenia wpływu myśliwych na kształt gospodarki łowieckiej i wprowadzenia kontroli organów ochrony przyrody",
+  "documentDate": "2026-09-03",
+  "documentType": "projekt ustawy",
+  "documentTypeEnum": "BILL",
+  "links": [],
+  "number": "3184",
+  "passed": false,
+  "processStartDate": "2026-09-17",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Obywatelski projekt ustawy o zmianie ustawy - Prawo łowieckie oraz niektórych innych ustaw",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2026-11-19T17:39:15"
+ },
+ {
+  "UE": "NO",
+  "changeDate": "2026-12-07T10:33:45",
+  "description": "projekt dotyczy dokonania zmian w zakresie katalogu znamion przestępstwa czynnej napaści na funkcjonariusza publicznego oraz wprowadzenie do art. 264 k.k. trzech nowych typów kwalifikowanych przestępstwa organizowania innym osobom nielegalnego przekraczania granicy Rzeczypospolitej Polskiej, a także podwyższenie dolnej granicy ustawowego zagrożenia karą grzywny za tzw. zwykłe nielegalne przekroczenie granicy Rzeczypospolitej Polskiej, które stanowi wykroczenie przewidziane w art. 49a § 1 k.w.",
+  "documentDate": "2026-11-12",
+  "documentType": "projekt ustawy",
+  "documentTypeEnum": "BILL",
+  "links": [],
+  "number": "3363",
+  "passed": false,
+  "processStartDate": "2026-11-12",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Rządowy projekt ustawy o zmianie ustawy - Kodeks karny oraz ustawy - Kodeks wykroczeń",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2026-11-17T11:19:17"
+ },
+ {
+  "UE": "ENFORCEMENT",
+  "changeDate": "2026-05-11T11:56:20",
+  "closureDate": "2026-05-11",
+  "comments": "Marszałek Sejmu, na podstawie art. 95a ust. 3 regulaminu Sejmu uznał, że projekt ma na celu wykonanie prawa Unii Europejskiej.",
+  "description": "projekt dotyczy zapewnienia stosowania przepisów rozporządzenia 2023/1114, które ustanawia ramy emisji kryptoaktywów i świadczenia związanych z nimi usług, a także wprowadzenia przepisów dotyczących ochrony klientów i inwestorów oraz integralności rynku kryptoaktywów",
+  "documentDate": "2026-04-16",
+  "documentType": "projekt ustawy",
+  "documentTypeEnum": "BILL",
+  "links": [],
+  "number": "2527",
+  "passed": false,
+  "processStartDate": "2026-04-16",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Poselski projekt ustawy o rynku kryptoaktywów",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2026-05-11T11:56:39"
+ },
+ {
+  "UE": "NO",
+  "changeDate": "2025-12-17T19:31:27",
+  "closureDate": "2025-12-17",
+  "description": "projekt dotyczy wprowadzenia całkowitego zakazu trzymania psów na uwięzi",
+  "documentDate": "2024-07-16",
+  "documentType": "projekt ustawy",
+  "documentTypeEnum": "BILL",
+  "links": [],
+  "number": "608",
+  "passed": true,
+  "processStartDate": "2024-07-16",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Poselski projekt ustawy o zmianie ustawy o ochronie zwierząt",
+  "titleFinal": "o zmianie ustawy o ochronie zwierząt",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2025-12-17T23:40:27"
+ },
+ {
+  "UE": "NO",
+  "changeDate": "2026-01-21T09:10:27",
+  "closureDate": "2025-12-18",
+  "description": "projekt dotyczy powoływania i odwoływania oraz składu organów podmiotów nadzorowanych, jak również kwalifikacji osób pełniących funkcje dyrektora i zastępcy dyrektora w instytutach badawczych oraz finansowania instytutów badawczych",
+  "documentDate": "2025-10-09",
+  "documentType": "projekt ustawy",
+  "documentTypeEnum": "BILL",
+  "links": [],
+  "number": "1807",
+  "passed": true,
+  "processStartDate": "2025-10-09",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Rządowy projekt ustawy o zmianie ustawy o Narodowym Centrum Badań i Rozwoju oraz niektórych innych ustaw",
+  "titleFinal": "o zmianie ustawy o Narodowym Centrum Badań i Rozwoju oraz niektórych innych ustaw",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2026-01-21T09:10:45"
+ },
+ {
+  "UE": "NO",
+  "changeDate": "2026-12-03T21:18:52",
+  "closureDate": "2026-12-03",
+  "documentDate": "2026-12-03",
+  "documentType": "wniosek",
+  "links": [],
+  "number": "3431",
+  "passed": true,
+  "processStartDate": "2026-12-03",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Przedstawiony przez Prezydium Sejmu wniosek w sprawie zmian w składach osobowych komisji sejmowych",
+  "titleFinal": "w sprawie zmian w składach osobowych komisji sejmowych",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2026-12-03T18:02:41"
+ },
+ {
+  "ELI": "MP/2026/945",
+  "UE": "NO",
+  "address": "WMP20260000945",
+  "changeDate": "2026-09-28T11:45:54",
+  "closureDate": "2026-09-18",
+  "displayAddress": "M.P. 2026 poz. 945",
+  "documentDate": "2026-09-09",
+  "documentType": "lista kandydatów",
+  "links": [
+   {
+    "href": "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WMP20260000945",
+    "rel": "isap"
+   },
+   {
+    "href": "https://eli.gov.pl/eli/MP/2026/945/ogl",
+    "rel": "eli"
+   },
+   {
+    "href": "https://api.sejm.gov.pl/eli/acts/MP/2026/945",
+    "rel": "eli-api"
+   }
+  ],
+  "number": "3078",
+  "passed": true,
+  "processStartDate": "2026-09-09",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Kandydat na stanowisko Przewodniczącego Komisji Rozwoju i Bezpieczeństwa Sztucznej Inteligencji - Pani Pamela Krzypkowska",
+  "titleFinal": "w sprawie powołania Przewodniczącego Komisji Rozwoju i Bezpieczeństwa Sztucznej Inteligencji ",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2026-09-28T11:46:14"
+ },
+ {
+  "UE": "NO",
+  "changeDate": "2026-12-01T16:29:46",
+  "documentDate": "2026-11-20",
+  "documentType": "informacja rządowa",
+  "links": [],
+  "number": "3417",
+  "passed": false,
+  "processStartDate": "2026-11-23",
+  "shortenProcedure": false,
+  "term": 10,
+  "title": "Program regulacyjny na lata 2026-2028",
+  "urgencyStatus": "NORMAL",
+  "webGeneratedDate": "2026-12-01T16:30:13"
+ }
+]

@@ -1,0 +1,48 @@
+{
+ "UE": "ENFORCEMENT",
+ "changeDate": "2026-05-11T11:56:20",
+ "closureDate": "2026-05-11",
+ "comments": "Marszałek Sejmu, na podstawie art. 95a ust. 3 regulaminu Sejmu uznał, że projekt ma na celu wykonanie prawa Unii Europejskiej.",
+ "description": "projekt dotyczy zapewnienia stosowania przepisów rozporządzenia 2023/1114, które ustanawia ramy emisji kryptoaktywów i świadczenia związanych z nimi usług, a także wprowadzenia przepisów dotyczących ochrony klientów i inwestorów oraz integralności rynku kryptoaktywów",
+ "documentDate": "2026-04-16",
+ "documentType": "projekt ustawy",
+ "documentTypeEnum": "BILL",
+ "legislativeCommittee": false,
+ "links": [],
+ "number": "2527",
+ "passed": false,
+ "principleOfSubsidiarity": false,
+ "processStartDate": "2026-04-16",
+ "shortenProcedure": false,
+ "stages": [
+  {
+   "date": "2026-04-16",
+   "stageName": "Projekt wpłynął do Sejmu",
+   "printNumber": "2527",
+   "stageType": "Start"
+  },
+  {
+   "children": [
+    {
+     "date": "2026-05-08",
+     "stageName": "Skierowanie",
+     "committeeCode": "Sejm",
+     "stageType": "Referral",
+     "type": "NORMAL"
+    }
+   ],
+   "date": "2026-05-08",
+   "stageName": "Skierowano do I czytania na posiedzeniu Sejmu",
+   "stageType": "ReadingReferral"
+  },
+  {
+   "date": "2026-05-11",
+   "stageName": "Wycofano",
+   "stageType": "End"
+  }
+ ],
+ "term": 10,
+ "title": "Poselski projekt ustawy o rynku kryptoaktywów",
+ "urgencyStatus": "NORMAL",
+ "webGeneratedDate": "2026-05-11T11:56:39"
+}

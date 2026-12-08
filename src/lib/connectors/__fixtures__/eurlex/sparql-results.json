@@ -1,0 +1,459 @@
+{
+ "head": {
+  "link": [],
+  "vars": [
+   "work",
+   "celex",
+   "date",
+   "type",
+   "titleEn",
+   "titlePl"
+  ]
+ },
+ "results": {
+  "distinct": false,
+  "ordered": true,
+  "bindings": [
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/bf5a82bd-ef83-11f1-a9c0-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32018R0858R(10)"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-12-04"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/REG"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Corrigendum to Regulation (EU) 2018/858 of the European Parliament and of the Council of 30 May 2018 on the approval and market surveillance of motor vehicles and their trailers, and of systems, components and separate technical units intended for such vehicles, amending Regulations (EC) No 715/2007 and (EC) No 595/2009 and repealing Directive 2007/46/EC (OJ L 151, 14.6.2018)"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Sprostowanie do rozporządzenia Parlamentu Europejskiego i Rady (UE) 2018/858 z dnia 30 maja 2018 r. w sprawie homologacji i nadzoru rynku pojazdów silnikowych i ich przyczep oraz układów, komponentów i oddzielnych zespołów technicznych przeznaczonych do tych pojazdów, zmieniającego rozporządzenie (WE) nr 715/2007 i (WE) nr 595/2009 oraz uchylającego dyrektywę 2007/46/WE (Dz.U. L 151 z 14.6.2018)"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/63ea27a3-ef83-11f1-a9c0-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026R2656"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-12-03"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/REG_IMPL"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Commission Implementing Regulation (EU) 2026/2656 of 3 December 2026 imposing a definitive countervailing duty and definitively collecting the provisional duty imposed on imports of certain lightweight thermal paper originating in the People’s Republic of China"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Rozporządzenie wykonawcze Komisji (UE) 2026/2656 z dnia 3 grudnia 2026 r. nakładające ostateczne cło wyrównawcze i stanowiące o ostatecznym pobraniu cła tymczasowego nałożonego na przywóz niektórych rodzajów lekkiego papieru termoczułego pochodzących z Chińskiej Republiki Ludowej"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/beabb97f-ee52-11f1-a9c0-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "52026DC1170"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-12-02"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/COMMUNIC"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "COMMUNICATION FROM THE COMMISSION TO THE EUROPEAN PARLIAMENT, THE COUNCIL, THE EUROPEAN ECONOMIC AND SOCIAL COMMITTEE AND THE COMMITTEE OF THE REGIONS European Union strategy for fusion energy leadership"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/bee7f499-ee51-11f1-a9c0-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "52026PC1150"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-12-02"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/PROP_REG"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Proposal for a REGULATION OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL on strengthening energy security in the electricity and gas sectors, amending Regulations (EU) 2019/942 and (EU) 2024/1789, and repealing Regulations (EU) 2017/1938 and (EU) 2019/941"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/cd65c755-ed28-11f1-b745-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026L2653"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-11-30"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/DIR"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Council Directive (EU) 2026/2653 of 30 November 2026 amending Directive 2006/112/EC as regards the extension of the application period of the optional reverse charge mechanism in relation to supplies of certain goods and services susceptible to fraud and of the Quick Reaction Mechanism against VAT fraud"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Dyrektywa Rady (UE) 2026/2653 z dnia 30 listopada 2026 r. zmieniająca dyrektywę 2006/112/WE w odniesieniu do przedłużenia okresu stosowania fakultatywnego mechanizmu odwrotnego obciążenia w związku z dostawami niektórych towarów i świadczeniem niektórych usług podatnych na oszustwa oraz mechanizmu szybkiego reagowania na oszustwa związane z VAT"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/67655d52-eeba-11f1-a9c0-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026L2649"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-11-25"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/DIR"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Directive (EU) 2026/2649 of the European Parliament and of the Council of 25 November 2026 on the Union code relating to medicinal products for human use, and repealing Directives 2001/83/EC and 2009/35/EC (Text with EEA relevance)"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Dyrektywa Parlamentu Europejskiego i Rady (UE) 2026/2649 z dnia 25 listopada 2026 r. w sprawie unijnego kodeksu odnoszącego się do produktów leczniczych stosowanych u ludzi oraz uchylająca dyrektywy 2001/83/WE i 2009/35/WE (Tekst mający znaczenie dla EOG)"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/18c298af-eeba-11f1-a9c0-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026R2648"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-11-25"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/REG"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Regulation (EU) 2026/2648 of the European Parliament and of the Council of 25 November 2026 laying down Union procedures for the authorisation and supervision of medicinal products for human use and establishing rules governing the European Medicines Agency, amending Regulations (EC) No 1394/2007 and (EU) No 536/2014 and repealing Regulations (EC) No 141/2000, (EC) No 726/2004 and (EC) No 1901/2006 (Text with EEA relevance)"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Rozporządzenie Parlamentu Europejskiego i Rady (UE) 2026/2648 z dnia 25 listopada 2026 r. w sprawie ustanowienia unijnych procedur dotyczących pozwoleń dla produktów leczniczych stosowanych u ludzi i nadzoru nad nimi oraz ustanowienia zasad regulujących działalność Europejskiej Agencji Leków, zmiany rozporządzeń (WE) nr 1394/2007 i (UE) nr 536/2014 oraz uchylenia rozporządzeń (WE) nr 141/2000, (WE) nr 726/2004 i (WE) nr 1901/2006 (Tekst mający znaczenie dla EOG)"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/c9f600b7-e1a2-11f1-aefc-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026R2550"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-11-16"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/REG_IMPL"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Council Implementing Regulation (EU) 2026/2550 of 16 November 2026 implementing Regulation (EU) 2019/796 concerning restrictive measures against cyber-attacks threatening the Union or its Member States"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Rozporządzenie wykonawcze Rady (UE) 2026/2550 z dnia 16 listopada 2026 r. wykonujące rozporządzenie (UE) 2019/796 w sprawie środków ograniczających w celu zwalczania cyberataków zagrażających Unii lub jej państwom członkowskim"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/c6a792f0-df04-11f1-ba80-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026R2511"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-11-12"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/REG_IMPL"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Commission Implementing Regulation (EU) 2026/2511 of 12 November 2026 granting a Union authorisation for the biocidal product family Hydrogen Peroxide based family – CID LINES NV in accordance with Regulation (EU) No 528/2012 of the European Parliament and of the Council"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Rozporządzenie wykonawcze Komisji (UE) 2026/2511 z dnia 12 listopada 2026 r. w sprawie udzielenia pozwolenia unijnego na rodzinę produktów biobójczych Hydrogen Peroxide based family – CID LINES NV zgodnie z rozporządzeniem Parlamentu Europejskiego i Rady (UE) nr 528/2012"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/ce41d25c-de86-11f1-ba80-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "52026PC1100"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-11-11"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/PROP_REG"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Proposal for a REGULATION OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL on promoting fair business-to-consumer commercial practices in the offline and digital single market, and repealing Directive 2005/29/EC (Digital Fairness Act)"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Wniosek ROZPORZĄDZENIE PARLAMENTU EUROPEJSKIEGO I RADY w sprawie promowania uczciwych praktyk handlowych stosowanych przez przedsiębiorstwa wobec konsumentów na jednolitym rynku pozainternetowym i cyfrowym oraz uchylenia dyrektywy 2005/29/WE (Akt w sprawie uczciwości cyfrowej)"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/dff777d4-b61d-11f1-81de-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026R2099"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-09-21"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/REG_IMPL"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Commission Implementing Regulation (EU) 2026/2099 of 21 September 2026 on an interoperable, cross-border identification and authentication mechanism for natural persons, health professionals and healthcare providers for the purposes of the cross-border exchange of personal electronic health data"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Rozporządzenie wykonawcze Komisji (UE) 2026/2099 z dnia 21 września 2026 r. w sprawie interoperacyjnego, transgranicznego mechanizmu identyfikacji i uwierzytelniania osób fizycznych, pracowników służby zdrowia i świadczeniodawców do celów transgranicznej wymiany elektronicznych danych osobowych dotyczących zdrowia"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/ab3a19fb-b277-11f1-b9e5-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "52026DC0680"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-09-17"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/COMMUNIC"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "COMMUNICATION FROM THE COMMISSION TO THE EUROPEAN PARLIAMENT AND THE COUNCIL An EU approach to online child safety"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "KOMUNIKAT KOMISJI DO PARLAMENTU EUROPEJSKIEGO I RADY Podejście UE do bezpieczeństwa dzieci w internecie"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/2ca62864-b3c2-11f1-81de-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026R2108"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-09-16"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/REG"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Regulation (EU) 2026/2108 of the European Parliament and of the Council of 16 September 2026 establishing the Union Customs Code and the European Union Customs Authority, and repealing Regulation (EU) No 952/2013 (Text with EEA relevance)"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Rozporządzenie Parlamentu Europejskiego i Rady (UE) 2026/2108 z dnia 16 września 2026 r. ustanawiające unijny kodeks celny i Urząd Unii Europejskiej do Spraw Celnych oraz uchylające rozporządzenie (UE) nr 952/2013 (Tekst mający znaczenie dla EOG)"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/757bd24a-8413-11f1-bf5e-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "52026PC0616"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-07-17"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/PROP_DIR"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Proposal for a DIRECTIVE OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL amending Directive 2003/87/EC and Decision (EU) 2015/1814 as regards driving competitiveness and cost-effective decarbonisation"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Wniosek DYREKTYWA PARLAMENTU EUROPEJSKIEGO I RADY zmieniająca dyrektywę 2003/87/WE i decyzję (UE) 2015/1814 w odniesieniu do zwiększania konkurencyjności i racjonalnej pod względem kosztów dekarbonizacji"
+    }
+   },
+   {
+    "work": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/cellar/38014012-ad79-11f1-b9e5-01aa75ed71a1"
+    },
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026R1470"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-07-02"
+    },
+    "type": {
+     "type": "uri",
+     "value": "http://publications.europa.eu/resource/authority/resource-type/REG_DEL"
+    },
+    "titleEn": {
+     "type": "literal",
+     "xml:lang": "en",
+     "value": "Commission Delegated Regulation (EU) 2026/1470 of 2 July 2026 amending Delegated Regulation (EU) 2022/2202 by updating the list of selected cross-border projects in the field of renewable energy"
+    },
+    "titlePl": {
+     "type": "literal",
+     "xml:lang": "pl",
+     "value": "Rozporządzenie delegowane Komisji (UE) 2026/1470 z dnia 2 lipca 2026 r. zmieniające rozporządzenie delegowane (UE) 2022/2202 przez aktualizację wykazu wybranych projektów transgranicznych w dziedzinie energii odnawialnej"
+    }
+   }
+  ]
+ }
+}
