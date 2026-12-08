@@ -94,6 +94,17 @@ describe.skipIf(!hasTestDb)("wyszukiwanie hybrydowe (indeks + FTS + kNN + zakres
 
     const noAccents = await hybridSearch({ q: "lekow refundacja", scope: staff, provider: null });
     expect(noAccents.hits[0]?.refId).toBe(ids.drugs);
+
+    // Słowa dodatkowe (status, źródło) są wyszukiwalne, ale nie trafiają do snippetu.
+    await indexDocument(
+      { kind: "kw", refId: "1", docType: "inne", title: "Bez treści", text: "", url: "/x", domainIds: [], keywords: "unikalnaetykieta" },
+      { provider: null },
+    );
+    const kw = await hybridSearch({ q: "unikalnaetykieta", scope: staff, provider: null });
+    expect(kw.hits.map((h) => h.refId)).toEqual(["1"]);
+    expect(kw.hits[0].text).toBe("");
+    await prisma.$executeRaw`DELETE FROM "SearchChunk" WHERE kind = 'kw'`;
+    await prisma.searchDocument.deleteMany({ where: { kind: "kw" } });
   });
 
   it("tryb hybrydowy łączy FTS i kNN (RRF) i grupuje fragmenty w dokumenty", async () => {

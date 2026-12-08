@@ -43,6 +43,8 @@ describe("adaptery indeksu", () => {
     });
     expect(doc.text).toContain("Opis");
     expect(doc.text).toContain("Etap: I czytanie");
+    expect(doc.text).not.toContain("Status:");
+    expect(doc.keywords).toBe("Projekt W toku Sejm RP Sejm");
     expect(doc.text).toContain("- 2026-11-03: Skierowano do komisji");
   });
 

@@ -79,9 +79,9 @@ export async function ensureSearchSchema(db: Db, dims?: number | null): Promise<
   if (dims) await ensureVectorIndex(db, dims);
 }
 
-/** Wyrażenie SQL budujące tsvector: tytuł z wagą A, treść z wagą B. */
-export function tsvectorSql(title: string, text: string): Prisma.Sql {
-  return Prisma.sql`setweight(to_tsvector('simple', search_unaccent(${title})), 'A') || setweight(to_tsvector('simple', search_unaccent(${text})), 'B')`;
+/** Wyrażenie SQL budujące tsvector: tytuł z wagą A, treść z wagą B, słowa dodatkowe z wagą C. */
+export function tsvectorSql(title: string, text: string, keywords = ""): Prisma.Sql {
+  return Prisma.sql`setweight(to_tsvector('simple', search_unaccent(${title})), 'A') || setweight(to_tsvector('simple', search_unaccent(${text})), 'B') || setweight(to_tsvector('simple', search_unaccent(${keywords})), 'C')`;
 }
 
 /** Tylko dla testów — pozwala ponownie wykonać ensure* (np. po resecie bazy). */

@@ -71,6 +71,12 @@ export type IndexableDocument = {
   title: string;
   /** Pełny tekst (może być długi — zostanie pocięty na fragmenty). */
   text: string;
+  /**
+   * Dodatkowe słowa tylko dla wyszukiwania pełnotekstowego (waga C), bez osadzeń
+   * i bez snippetów — np. etykiety rodzaju/statusu/instytucji, które w wektorze
+   * zagłuszyłyby treść krótkich dokumentów.
+   */
+  keywords?: string;
   /** Link w aplikacji (preferowany) albo zewnętrzny. */
   url: string;
   date?: Date | null;

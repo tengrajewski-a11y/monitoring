@@ -47,6 +47,7 @@ export function documentHash(doc: IndexableDocument): string {
     doc.source ?? null,
     doc.title,
     doc.text,
+    doc.keywords ?? "",
     doc.url,
     doc.date ? new Date(doc.date).toISOString() : null,
     [...doc.domainIds].sort(),
@@ -112,7 +113,7 @@ async function writeDocument(db: PrismaClient, p: PreparedDoc, provider: Embeddi
     return Prisma.sql`(
       ${randomUUID()}, ${doc.kind}, ${doc.refId}, ${i}, ${doc.docType}, ${doc.source ?? null},
       ${doc.title}, ${chunk}, ${doc.url}, ${date}, ${doc.domainIds}::text[], ${doc.visibility ?? "domain"},
-      ${meta}::jsonb, ${tsvectorSql(doc.title, chunk)}, ${vector}::vector, ${dims}, ${model}, now()
+      ${meta}::jsonb, ${tsvectorSql(doc.title, chunk, doc.keywords ?? "")}, ${vector}::vector, ${dims}, ${model}, now()
     )`;
   });
 

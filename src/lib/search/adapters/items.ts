@@ -61,14 +61,6 @@ export function itemToDocument(item: ItemRow): IndexableDocument {
   const summary = cleanText(item.summary);
   if (summary) lines.push(summary);
   const sourceLabel = (SOURCE_LABEL as Record<string, string>)[item.source] ?? item.source;
-  lines.push(
-    [
-      `Rodzaj: ${KIND_LABEL[item.kind] ?? item.kind}`,
-      `Status: ${STATUS_LABEL[item.status] ?? item.status}`,
-      `Źródło: ${sourceLabel}`,
-    ].join(" · "),
-  );
-  if (item.institution) lines.push(`Instytucja: ${item.institution}`);
   if (item.stage) lines.push(`Etap: ${item.stage}`);
   const events = item.events.filter((e) => e.label);
   if (events.length > 0) {
@@ -83,6 +75,10 @@ export function itemToDocument(item: ItemRow): IndexableDocument {
     source: item.source,
     title: cleanText(item.title) || "(bez tytułu)",
     text: lines.join("\n"),
+    // Etykiety tylko do FTS — w wektorze zdominowałyby krótkie pozycje bez opisu.
+    keywords: [KIND_LABEL[item.kind] ?? item.kind, STATUS_LABEL[item.status] ?? item.status, sourceLabel, item.institution]
+      .filter(Boolean)
+      .join(" "),
     url: `/monitoring/${item.id}`,
     date: item.documentDate ?? item.publishedAt ?? item.createdAt,
     domainIds: item.domains.map((d) => d.domainId).sort(),
