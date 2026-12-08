@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
+    <title>Omnitoring — problem z uruchomieniem</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="brand sm">
+        <picture>
+          <source srcset="brand/omnitoring-wordmark-dark.svg" media="(prefers-color-scheme: dark)" />
+          <img class="wordmark" src="brand/omnitoring-wordmark.svg" alt="Omnitoring" />
+        </picture>
+      </header>
+      <div class="content" data-testid="diagnostic">
+        <h1 id="title">Nie udało się uruchomić aplikacji</h1>
+        <div class="msg error" id="message" data-testid="diagnostic-message"></div>
+        <p class="lead spaced" id="hint-line">
+          Szczegóły zapisaliśmy w logach. Możesz spróbować ponownie, zmienić tryb pracy albo przesłać logi administratorowi.
+        </p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="retry" data-testid="retry">Spróbuj ponownie</button>
+          <button type="button" class="btn" id="open-logs">Otwórz folder logów</button>
+          <button type="button" class="btn" id="copy">Kopiuj szczegóły</button>
+          <button type="button" class="btn" id="reconfigure">Zmień tryb pracy</button>
+          <button type="button" class="btn" id="quit">Zakończ</button>
+        </div>
+        <div id="copied" class="msg ok" hidden>Skopiowano szczegóły do schowka.</div>
+
+        <details id="tech-box">
+          <summary>Szczegóły techniczne</summary>
+          <pre id="technical"></pre>
+        </details>
+        <details id="log-box" open>
+          <summary id="log-title">Ostatnie wpisy w logu</summary>
+          <pre id="log-tail" data-testid="log-tail"></pre>
+        </details>
+        <details id="main-box">
+          <summary>main.log</summary>
+          <pre id="main-tail"></pre>
+        </details>
+        <dl class="meta">
+          <dt>Folder logów</dt>
+          <dd id="log-dir" data-testid="log-dir"></dd>
+          <dt>Dane aplikacji</dt>
+          <dd id="user-data"></dd>
+          <dt>Wersja</dt>
+          <dd id="version"></dd>
+        </dl>
+      </div>
+    </main>
+    <script src="diagnostic.js"></script>
+  </body>
+</html>

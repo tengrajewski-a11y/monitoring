@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
+    <title>Omnitoring</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <div class="glow" aria-hidden="true"></div>
+    <main class="page">
+      <header class="brand sm">
+        <picture>
+          <source srcset="brand/omnitoring-wordmark-dark.svg" media="(prefers-color-scheme: dark)" />
+          <img class="wordmark" src="brand/omnitoring-wordmark.svg" alt="Omnitoring" />
+        </picture>
+        <span class="tagline" lang="en">All Channels. <em>One Intelligence.</em></span>
+      </header>
+      <div class="content">
+        <div class="progress" data-testid="loading">
+          <div class="spinner" aria-hidden="true"></div>
+          <div><strong id="progress-text">Uruchamianie trybu lokalnego…</strong></div>
+        </div>
+      </div>
+      <footer class="footer">
+        <span class="endorsement">by <img src="brand/trinity-trust-logo.webp" alt="Trinity Trust Corporate Counsel" /></span>
+      </footer>
+    </main>
+    <script src="loading.js"></script>
+  </body>
+</html>
