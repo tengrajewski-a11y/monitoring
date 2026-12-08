@@ -62,7 +62,10 @@ export const DOMAINS: DomainDefinition[] = [
     euExclude: ["hydrogen peroxide", "biocidal product family", "animal by-products"],
     // Sama nazwa resortu („Ministra Klimatu i Środowiska”) ani płatności rolno-
     // środowiskowo-klimatyczne nie przesądzają o temacie energetyczno-klimatycznym.
-    keywordExclusions: ["Ministr Klimatu", "Ministerstw Klimatu", "na rzecz klimatu"],
+    keywordExclusions: [
+      "Ministr Klimatu", "Ministerstw Klimatu", "na rzecz klimatu", "rolno-środowiskowo-klimatyczn",
+      "zjawisk klimatyczn", "lecznicze klimatu",
+    ],
   },
   {
     slug: "zdrowie-i-farmacja",
@@ -86,6 +89,11 @@ export const DOMAINS: DomainDefinition[] = [
       "communicable disease", "epidemiological surveillance",
     ],
     euExclude: ["animal health", "plant health", "veterinary"],
+    // Weterynaria (zdrowie zwierząt, lekarze weterynarii) to nie ochrona zdrowia ludzi.
+    keywordExclusions: [
+      "zdrow zwierząt", "lekarz weterynari", "lekarsko-weterynaryjn", "leczniczych weterynaryjn",
+      "leczniczymi weterynaryjn", "weterynaryjn produktów leczniczych",
+    ],
   },
   {
     slug: "cyfryzacja-i-telekomunikacja",
@@ -102,7 +110,8 @@ export const DOMAINS: DomainDefinition[] = [
       "internet", "internec", "drog elektroniczn", "przetwarzani danych", "platform cyfrow", "platform internetow", "DSA", "DMA", "NIS2",
       "krajow system cyberbezpieczeństwa", "podpis elektroniczn", "doręcze elektroniczn",
       "identyfikacj elektroniczn", "usług zaufania", "mObywatel", "półprzewodnik",
-      "chmur obliczeniow", "5G", "radiokomunikac", "częstotliwoś",
+      "chmur obliczeniow", "5G", "radiokomunikac", "Przeznaczeń Częstotliwości",
+      "rezerwacj częstotliwoś", "częstotliwości radiow", "urządze radiow",
     ],
     euKeywords: [
       "artificial intelligence", "cybersecurity", "cyber resilience", "digital", "personal data",
@@ -124,8 +133,8 @@ export const DOMAINS: DomainDefinition[] = [
       "handel", "handlu", "e-commerce", "konsument", "konsumenck", "wysyłkow",
       "sprzedaż na odległoś", "sprzedaży na odległoś", "sprzedaż internetow",
       "sprzedaży internetow", "kas rejestrując", "drog elektroniczn", "jakoś handlow",
-      "platform sprzedażow", "płatnicz", "reklamac", "zawieran na odległoś", "detaliczn",
-      "hurtow", "marketplace", "opakowa", "kaucyjn", "logistyk", "sieci handlow",
+      "platform sprzedażow", "płatnicz", "reklam", "zawieran na odległoś", "detaliczn",
+      "sprzedaż hurtow", "sprzedaży hurtow", "hurtowni", "marketplace", "opakowa", "kaucyjn", "logistyk", "sieci handlow",
       "praktyk handlow", "nieuczciw konkurenc", "pocztow", "przesył kurierski",
       "Urzęd Ochrony Konkurencji i Konsumentów", "UOKiK", "ochron konkurencj",
       "bezpieczeństw produkt", "nadzor rynk",
