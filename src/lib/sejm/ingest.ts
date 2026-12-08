@@ -183,6 +183,18 @@ export async function backfillSearchVectors(limit = 2000): Promise<number> {
   return rows.length;
 }
 
+/** Czy rekord w bazie ma już te same wartości pól (daty porównywane po czasie)? */
+export function sameFields(prev: object, next: object): boolean {
+  const p = prev as Record<string, unknown>;
+  return Object.entries(next).every(([k, v]) => {
+    const a = p[k];
+    if (a instanceof Date || v instanceof Date) {
+      return (a instanceof Date ? a.getTime() : a ?? null) === (v instanceof Date ? v.getTime() : v ?? null);
+    }
+    return (a ?? null) === (v ?? null);
+  });
+}
+
 // --- Etap 1: posłowie, kluby, komisje i ich składy ----------------------------------
 
 async function ingestPeople(client: SejmClient, term: number, now: Date, summary: SejmIngestSummary) {
@@ -209,9 +221,15 @@ async function ingestPeople(client: SejmClient, term: number, now: Date, summary
     summary.clubs++;
   }
 
-  const mpIdBySejmId = new Map<number, string>();
+  // Zapisujemy tylko rekordy, które się zmieniły (≈1500 upsertów na każdy import byłoby zbędnie wolne).
+  const existingMps = await prisma.mp.findMany({ where: { term } });
+  const existingBySejmId = new Map(existingMps.map((m) => [m.sejmId, m]));
+  const mpIdBySejmId = new Map<number, string>(existingMps.map((m) => [m.sejmId, m.id]));
   for (const mp of (rawMps ?? []).map((m) => mapMp(m, term))) {
     if (!mp) continue;
+    summary.mps++;
+    const prev = existingBySejmId.get(mp.sejmId);
+    if (prev && sameFields(prev, mp)) continue;
     const saved = await prisma.mp.upsert({
       where: { term_sejmId: { term, sejmId: mp.sejmId } },
       create: { term, ...mp },
@@ -219,7 +237,6 @@ async function ingestPeople(client: SejmClient, term: number, now: Date, summary
       select: { id: true },
     });
     mpIdBySejmId.set(mp.sejmId, saved.id);
-    summary.mps++;
   }
 
   for (const committee of (rawCommittees ?? []).map((c) => mapCommittee(c, now))) {
@@ -234,17 +251,24 @@ async function ingestPeople(client: SejmClient, term: number, now: Date, summary
     });
     summary.committees++;
 
+    const currentMembers = await prisma.committeeMember.findMany({
+      where: { committeeId: saved.id },
+      select: { mpId: true, function: true, club: true, joinDate: true },
+    });
+    const currentByMp = new Map(currentMembers.map((m) => [m.mpId, m]));
     const keepMpIds: string[] = [];
     for (const m of members) {
       const mpId = mpIdBySejmId.get(m.sejmId);
       if (!mpId) continue;
       keepMpIds.push(mpId);
+      summary.committeeMembers++;
+      const prev = currentByMp.get(mpId);
+      if (prev && sameFields(prev, { function: m.function, club: m.club, joinDate: m.joinDate })) continue;
       await prisma.committeeMember.upsert({
         where: { committeeId_mpId: { committeeId: saved.id, mpId } },
         create: { committeeId: saved.id, mpId, function: m.function, club: m.club, joinDate: m.joinDate },
         update: { function: m.function, club: m.club, joinDate: m.joinDate },
       });
-      summary.committeeMembers++;
     }
     // Skład bieżący — usuwamy osoby, których API już nie wymienia (tylko gdy API podało skład).
     if (members.length > 0) {
@@ -422,6 +446,10 @@ async function ingestCommitteeSittings(
       // Pola date/agenda/remoteUrl należą do konektora komisji — nie nadpisujemy ich.
       update: extra,
     });
+    // Brakującą datę (np. posiedzenie dodane ręcznie) uzupełniamy — bez nadpisywania istniejącej.
+    if (s.date) {
+      await prisma.committeeSitting.updateMany({ where: { committeeId, number: s.number, date: null }, data: { date: s.date } });
+    }
     summary.committeeSittings++;
   }
 

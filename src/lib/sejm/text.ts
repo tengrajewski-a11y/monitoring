@@ -122,9 +122,21 @@ export function parseSearchQuery(q: string): ParsedQuery {
   return { terms, phrases: phrases.slice(0, 3) };
 }
 
-/** Słowo → leksem tsquery. Słowa ≥ 4 znaków dopasowujemy prefiksowo (odmiana: "energetyk:*" → energetyka, energetyki…). */
+/**
+ * Bardzo prosty „stemmer” dla polskiej odmiany: obcina końcówkę fleksyjną
+ * (słowa ≥ 8 znaków o 2 znaki, 5–7 znaków o 1), np. „jadrowa” → „jadrow”
+ * (dopasuje jądrowej/jądrowych), „energetyka” → „energety”.
+ */
+export function stemPolish(word: string): string {
+  if (/^\d+$/.test(word)) return word;
+  if (word.length >= 8) return word.slice(0, -2);
+  if (word.length >= 5) return word.slice(0, -1);
+  return word;
+}
+
+/** Słowo → leksem tsquery. Słowa ≥ 4 znaków dopasowujemy prefiksowo po obcięciu końcówki (odmiana). */
 function lexeme(word: string): string {
-  return word.length >= 4 ? `${word}:*` : word;
+  return word.length >= 4 ? `${stemPolish(word)}:*` : word;
 }
 
 /**
@@ -134,8 +146,8 @@ function lexeme(word: string): string {
 export function buildTsQuery(parsed: ParsedQuery): string | null {
   const parts: string[] = [];
   for (const phrase of parsed.phrases) {
-    // W frazie ostatnie słowo prefiksowo, pozostałe dokładnie (kolejność zachowana operatorem <->).
-    parts.push(`(${phrase.map((w, i) => (i === phrase.length - 1 ? lexeme(w) : w)).join(" <-> ")})`);
+    // Fraza: słowa w tej kolejności, bezpośrednio po sobie (operator <->), każde z odmianą.
+    parts.push(`(${phrase.map(lexeme).join(" <-> ")})`);
   }
   for (const t of parsed.terms) parts.push(lexeme(t));
   return parts.length ? parts.join(" & ") : null;
@@ -153,10 +165,12 @@ export function buildSearchDocument(parts: Array<string | null | undefined>): st
 export function makeSnippet(text: string, parsed: ParsedQuery, radius = 160): string {
   if (!text) return "";
   const folded = foldPolish(text);
-  const needles = [...parsed.phrases.map((p) => p.join(" ")), ...parsed.terms].filter(Boolean);
+  const stemmed = (w: string) => (w.length >= 4 ? stemPolish(w) : w);
+  const needles = [...parsed.phrases.map((p) => p.map(stemmed).join(" ")), ...parsed.terms.map(stemmed)].filter(Boolean);
   let best = -1;
   for (const n of needles) {
-    const re = new RegExp(`(^|[^a-z0-9])${n.replace(/[^a-z0-9 ]/g, "").replace(/ /g, "[^a-z0-9]+")}`);
+    // Słowa frazy: rdzeń + dowolna końcówka, rozdzielone niealfanumerycznymi znakami.
+    const re = new RegExp(`(^|[^a-z0-9])${n.replace(/[^a-z0-9 ]/g, "").replace(/ /g, "[a-z0-9]*[^a-z0-9]+")}`);
     const m = re.exec(folded);
     if (m) {
       const pos = m.index + m[1].length;
