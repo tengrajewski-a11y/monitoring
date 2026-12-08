@@ -1,24 +1,21 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { MessageSquareQuote, Search } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { firstParam } from "@/lib/search-params";
 import { parseStatementSearchParams, SEARCH_PAGE_SIZE } from "@/lib/sejm/params";
 import { getSearchFilterOptions } from "@/lib/sejm/queries";
 import { searchStatements, searchStatementSpeakers } from "@/lib/sejm/search";
 import { formatDayPL, formatTimePL, isoDay, SOURCE_LABEL_PL } from "@/lib/sejm/format";
+import { pluralizePL } from "@/lib/labels";
+import { Card, EmptyState, Field, PageHeader, Pagination, Section, Select, buttonClasses, controlClasses } from "@/components/ui";
+import { Speaker, StatementItem, StatementList } from "@/components/sejm/StatementItem";
 
 export const dynamic = "force-dynamic";
 
-type SP = Record<string, string | string[] | undefined>;
+export const metadata: Metadata = { title: "Szukaj w stenogramach" };
 
-function pageHref(sp: SP, page: number): string {
-  const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp)) {
-    const val = firstParam(v);
-    if (val && k !== "strona") params.set(k, val);
-  }
-  if (page > 1) params.set("strona", String(page));
-  return `/sejm/szukaj?${params.toString()}`;
-}
+type SP = Record<string, string | string[] | undefined>;
 
 export default async function SejmSearchPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
@@ -30,166 +27,162 @@ export default async function SejmSearchPage({ searchParams }: { searchParams: P
     searchStatementSpeakers(q, { ...filters, limit: undefined, offset: undefined }),
   ]);
   const pages = Math.ceil(result.total / SEARCH_PAGE_SIZE);
-  const inputCls = "mt-1 rounded-md border border-border bg-surface px-3 py-2 text-sm";
+  const pageParams: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(sp)) if (k !== "strona") pageParams[k] = firstParam(v);
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <Link href="/sejm" className="text-sm text-muted hover:text-foreground">
-          ← Posiedzenia Sejmu
-        </Link>
-        <h1 className="mt-2 font-brand text-2xl text-foreground sm:text-3xl">Kto i kiedy mówił o…</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          Wyszukiwanie w stenogramach posiedzeń Sejmu i zapisach posiedzeń komisji. Polskie znaki są opcjonalne, słowa
-          od 4 liter dopasowują też odmiany (np. „energetyk” → energetyka, energetyki). Frazę ujmij w „cudzysłów”.
-        </p>
-      </div>
+      <PageHeader
+        back={{ href: "/sejm", label: "Posiedzenia Sejmu" }}
+        eyebrow="Sejm · wyszukiwarka"
+        title="Kto i kiedy mówił o…"
+        description="Stenogramy posiedzeń Sejmu i zapisy posiedzeń komisji. Polskie znaki są opcjonalne, słowa od 4 liter dopasowują odmiany (np. „energetyk” → energetyka, energetyki). Frazę ujmij w „cudzysłów”."
+      />
 
-      <form action="/sejm/szukaj" className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-4">
-        <label className="flex flex-col text-xs text-muted sm:col-span-4">
-          Szukane słowa
-          <input name="q" defaultValue={q} placeholder='np. "elektrownia jądrowa" lokalizacja' className={inputCls} />
-        </label>
-        <label className="flex flex-col text-xs text-muted">
-          Mówca
-          <input name="mowca" defaultValue={filters.speaker ?? ""} className={inputCls} />
-        </label>
-        <label className="flex flex-col text-xs text-muted">
-          Klub
-          <select name="klub" defaultValue={filters.club ?? ""} className={inputCls}>
-            <option value="">wszystkie</option>
-            {options.clubs.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.code}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col text-xs text-muted">
-          Źródło
-          <select
-            name="zrodlo"
-            defaultValue={filters.source === "PLENARY" ? "plenarne" : filters.source === "COMMITTEE" ? "komisje" : ""}
-            className={inputCls}
-          >
-            <option value="">plenarne i komisje</option>
-            <option value="plenarne">posiedzenia Sejmu</option>
-            <option value="komisje">posiedzenia komisji</option>
-          </select>
-        </label>
-        <label className="flex flex-col text-xs text-muted">
-          Komisja
-          <select name="komisja" defaultValue={filters.committeeCode ?? ""} className={inputCls}>
-            <option value="">dowolna</option>
-            {options.committees.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col text-xs text-muted">
-          Od
-          <input type="date" name="od" defaultValue={filters.from ? isoDay(filters.from) : ""} className={inputCls} />
-        </label>
-        <label className="flex flex-col text-xs text-muted">
-          Do
-          <input type="date" name="do" defaultValue={filters.to ? isoDay(filters.to) : ""} className={inputCls} />
-        </label>
-        <label className="flex flex-col text-xs text-muted">
-          Kolejność
-          <select name="sort" defaultValue={filters.sort === "date" ? "data" : ""} className={inputCls}>
-            <option value="">trafność</option>
-            <option value="data">najnowsze</option>
-          </select>
-        </label>
-        {filters.mpSejmId && <input type="hidden" name="posel" value={filters.mpSejmId} />}
-        <div className="flex items-end">
-          <button type="submit" className="w-full rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background">
-            Szukaj
-          </button>
-        </div>
-      </form>
+      <Card as="section" aria-label="Kryteria wyszukiwania">
+        <form action="/sejm/szukaj" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="relative sm:col-span-2 lg:col-span-4">
+            <span className="sr-only">Szukane słowa</span>
+            <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              name="q"
+              defaultValue={q}
+              placeholder='np. "elektrownia jądrowa" lokalizacja'
+              className={`${controlClasses} h-11 pl-10 pr-3`}
+            />
+          </label>
+          <Field label="Mówca" htmlFor="f-mowca">
+            <input id="f-mowca" name="mowca" defaultValue={filters.speaker ?? ""} className={`${controlClasses} h-10 px-3`} />
+          </Field>
+          <Field label="Klub" htmlFor="f-klub">
+            <Select id="f-klub" name="klub" defaultValue={filters.club ?? ""} wrapperClassName="w-full">
+              <option value="">Wszystkie</option>
+              {options.clubs.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Źródło" htmlFor="f-zrodlo">
+            <Select
+              id="f-zrodlo"
+              name="zrodlo"
+              defaultValue={filters.source === "PLENARY" ? "plenarne" : filters.source === "COMMITTEE" ? "komisje" : ""}
+              wrapperClassName="w-full"
+            >
+              <option value="">Plenarne i komisje</option>
+              <option value="plenarne">Posiedzenia Sejmu</option>
+              <option value="komisje">Posiedzenia komisji</option>
+            </Select>
+          </Field>
+          <Field label="Komisja" htmlFor="f-komisja">
+            <Select id="f-komisja" name="komisja" defaultValue={filters.committeeCode ?? ""} wrapperClassName="w-full">
+              <option value="">Dowolna</option>
+              {options.committees.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Od" htmlFor="f-od">
+            <input id="f-od" type="date" name="od" defaultValue={filters.from ? isoDay(filters.from) : ""} className={`${controlClasses} h-10 px-3`} />
+          </Field>
+          <Field label="Do" htmlFor="f-do">
+            <input id="f-do" type="date" name="do" defaultValue={filters.to ? isoDay(filters.to) : ""} className={`${controlClasses} h-10 px-3`} />
+          </Field>
+          <Field label="Kolejność" htmlFor="f-sort">
+            <Select id="f-sort" name="sort" defaultValue={filters.sort === "date" ? "data" : ""} wrapperClassName="w-full">
+              <option value="">Trafność</option>
+              <option value="data">Najnowsze</option>
+            </Select>
+          </Field>
+          {filters.mpSejmId && <input type="hidden" name="posel" value={filters.mpSejmId} />}
+          <div className="flex items-end">
+            <button type="submit" className={buttonClasses({ variant: "primary", className: "w-full" })}>
+              Szukaj
+            </button>
+          </div>
+        </form>
+      </Card>
 
       {speakers.length > 0 && (
-        <section>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-foreground">Kto mówił</h2>
-          <ul className="flex flex-wrap gap-2 text-xs">
+        <Section title="Kto mówił" description="Mówcy z największą liczbą trafień">
+          <ul className="flex flex-wrap gap-1.5">
             {speakers.map((sp2) => (
-              <li key={`${sp2.speakerName}-${sp2.mpSejmId ?? ""}`} className="rounded-md border border-border bg-surface px-2 py-1">
-                {sp2.mpSejmId ? (
-                  <Link href={`/ludzie/${sp2.mpSejmId}`} className="font-medium hover:underline">
-                    {sp2.speakerName}
-                  </Link>
-                ) : (
-                  <span className="font-medium">{sp2.speakerName}</span>
-                )}
-                {sp2.club ? ` (${sp2.club})` : ""} · {sp2.statements}× · ostatnio {formatDayPL(sp2.lastDate)}
+              <li
+                key={`${sp2.speakerName}-${sp2.mpSejmId ?? ""}`}
+                className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted"
+              >
+                <span className="min-w-0 truncate font-medium text-foreground">
+                  {sp2.mpSejmId ? (
+                    <Link href={`/ludzie/${sp2.mpSejmId}`} className="rounded-sm hover:underline">
+                      {sp2.speakerName}
+                    </Link>
+                  ) : (
+                    sp2.speakerName
+                  )}
+                </span>
+                {sp2.club && <span>({sp2.club})</span>}
+                <span className="tnum whitespace-nowrap">· {sp2.statements}× · {formatDayPL(sp2.lastDate)}</span>
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
 
-      {(q || result.total > 0) && <p className="text-sm text-muted">Znaleziono: {result.total}</p>}
-
-      <ol className="flex flex-col gap-3">
-        {result.hits.map((h) => (
-          <li key={h.id} className="rounded-lg border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-sm font-medium text-foreground">
-                {h.speakerFunction ? `${h.speakerFunction} ` : ""}
-                {h.mpSejmId ? (
-                  <Link href={`/ludzie/${h.mpSejmId}`} className="hover:underline">
-                    {h.speakerName}
-                  </Link>
-                ) : (
-                  h.speakerName
-                )}
-                {h.club ? ` (${h.club})` : ""}
-              </span>
-              <span className="text-xs text-muted">
-                {formatDayPL(h.date)}
-                {h.startTime ? `, ${formatTimePL(h.startTime)}` : ""}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-muted">
-              {SOURCE_LABEL_PL[h.source]}:{" "}
-              {h.source === "PLENARY" ? (
-                <Link href={`/sejm/${h.sittingNumber}/${isoDay(h.date)}`} className="hover:underline">
-                  {h.sittingNumber}. posiedzenie
-                </Link>
-              ) : (
-                <Link href={`/sejm/komisje/${h.committeeCode}/${h.committeeSittingNumber}#w${h.num}`} className="hover:underline">
-                  {h.committeeName}, posiedzenie nr {h.committeeSittingNumber}
-                </Link>
-              )}
-              {h.agendaItem ? ` — ${h.agendaItem.slice(0, 200)}` : ""}
-            </p>
-            <p className="mt-2 text-sm text-muted">{h.snippet}</p>
-            <div className="mt-2 flex flex-wrap gap-4 text-xs">
-              <Link href={`/sejm/wypowiedz/${h.id}`} className="font-medium text-foreground hover:underline">
-                Cała wypowiedź
-              </Link>
-              {h.videoUrl && (
-                <a href={h.videoUrl} target="_blank" rel="noopener noreferrer" className="text-muted hover:underline">
-                  Fragment nagrania (HLS) ↗
-                </a>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      {pages > 1 && (
-        <nav className="flex items-center gap-3 text-sm">
-          {page > 1 && <Link href={pageHref(sp, page - 1)}>← Poprzednia</Link>}
-          <span className="text-muted">
-            Strona {page} z {pages}
-          </span>
-          {page < pages && <Link href={pageHref(sp, page + 1)}>Następna →</Link>}
-        </nav>
+      {(q || result.total > 0) && (
+        <p className="text-[0.8125rem] text-muted" aria-live="polite">
+          Znaleziono <span className="tnum font-medium text-secondary">{result.total}</span>{" "}
+          {pluralizePL(result.total, "wypowiedź", "wypowiedzi", "wypowiedzi")}
+        </p>
       )}
+
+      {result.hits.length > 0 ? (
+        <StatementList>
+          {result.hits.map((h) => (
+            <StatementItem
+              key={h.id}
+              id={h.id}
+              source={h.source}
+              title={<Speaker name={h.speakerName} fn={h.speakerFunction} mpSejmId={h.mpSejmId} club={h.club} />}
+              meta={`${formatDayPL(h.date)}${h.startTime ? `, ${formatTimePL(h.startTime)}` : ""}`}
+              context={
+                <>
+                  {SOURCE_LABEL_PL[h.source]}:{" "}
+                  {h.source === "PLENARY" ? (
+                    <Link href={`/sejm/${h.sittingNumber}/${isoDay(h.date)}`} className="rounded-sm font-medium text-secondary hover:underline">
+                      {h.sittingNumber}. posiedzenie
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`/sejm/komisje/${h.committeeCode}/${h.committeeSittingNumber}#w${h.num}`}
+                      className="rounded-sm font-medium text-secondary hover:underline"
+                    >
+                      {h.committeeName}, posiedzenie nr {h.committeeSittingNumber}
+                    </Link>
+                  )}
+                  {h.agendaItem ? ` — ${h.agendaItem.slice(0, 200)}` : ""}
+                </>
+              }
+              body={h.snippet}
+              videoUrl={h.videoUrl}
+            />
+          ))}
+        </StatementList>
+      ) : (
+        q && (
+          <EmptyState
+            icon={<MessageSquareQuote size={18} aria-hidden="true" />}
+            title="Brak wypowiedzi dla tego zapytania"
+            description="Spróbuj krótszej frazy, innej odmiany słowa lub poszerz zakres dat."
+          />
+        )
+      )}
+
+      <Pagination base="/sejm/szukaj" params={pageParams} page={page} pages={pages} />
     </div>
   );
 }

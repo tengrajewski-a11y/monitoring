@@ -1,12 +1,19 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { X } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { firstParam } from "@/lib/search-params";
 import { getPlenaryDay } from "@/lib/sejm/queries";
 import { parseCode, parseSittingDayParams } from "@/lib/sejm/params";
 import { formatDayPL, formatTimePL } from "@/lib/sejm/format";
+import { pluralizePL } from "@/lib/labels";
+import { Card, EmptyState, PageHeader, Select, buttonClasses, controlClasses } from "@/components/ui";
+import { ExternalLink, Speaker, StatementItem, StatementList } from "@/components/sejm/StatementItem";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Stenogram" };
 
 export default async function PlenaryDayPage({
   params,
@@ -29,109 +36,97 @@ export default async function PlenaryDayPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/sejm" className="text-sm text-muted hover:text-foreground">
-        ← Posiedzenia Sejmu
-      </Link>
+      <PageHeader
+        back={{ href: "/sejm", label: "Posiedzenia Sejmu" }}
+        eyebrow={`Stenogram · ${formatDayPL(parsed.date)}`}
+        title={sitting.title}
+      />
 
-      <div className="rounded-lg border border-border bg-surface p-5">
-        <h1 className="text-xl font-semibold text-foreground">{sitting.title}</h1>
-        <p className="mt-1 text-sm text-muted">Dzień obrad: {formatDayPL(parsed.date)}</p>
-        {day && (
-          <div className="mt-3 flex flex-wrap gap-4 text-sm">
-            {day.transcriptPdfUrl && (
-              <a href={day.transcriptPdfUrl} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
-                Stenogram PDF ↗
-              </a>
-            )}
-            {day.videoUrl && (
-              <a href={day.videoUrl} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
-                Nagranie obrad ↗
-              </a>
-            )}
-          </div>
-        )}
-        {sitting.agendaText && (
-          <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium text-foreground">Porządek dzienny posiedzenia</summary>
-            <p className="mt-2 whitespace-pre-line text-sm text-muted">{sitting.agendaText}</p>
-          </details>
-        )}
-      </div>
+      {(day?.transcriptPdfUrl || day?.videoUrl || sitting.agendaText) && (
+        <Card>
+          {(day?.transcriptPdfUrl || day?.videoUrl) && (
+            <div className="flex flex-wrap gap-2">
+              {day?.transcriptPdfUrl && <ExternalLink href={day.transcriptPdfUrl}>Stenogram PDF</ExternalLink>}
+              {day?.videoUrl && <ExternalLink href={day.videoUrl}>Nagranie obrad</ExternalLink>}
+            </div>
+          )}
+          {sitting.agendaText && (
+            <details className={day?.transcriptPdfUrl || day?.videoUrl ? "mt-4 border-t border-border pt-3" : undefined}>
+              <summary className="rounded-sm text-sm font-medium text-foreground">Porządek dzienny posiedzenia</summary>
+              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-secondary">{sitting.agendaText}</p>
+            </details>
+          )}
+        </Card>
+      )}
 
-      <form className="flex flex-wrap items-end gap-2" action={`/sejm/${sitting.number}/${date}`}>
-        <label className="flex flex-col text-xs text-muted">
-          Mówca
-          <input name="mowca" defaultValue={speaker ?? ""} className="mt-1 rounded-md border border-border bg-surface px-3 py-2 text-sm" />
+      <form className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" action={`/sejm/${sitting.number}/${date}`}>
+        <label className="col-span-2 sm:w-64">
+          <span className="sr-only">Mówca</span>
+          <input name="mowca" defaultValue={speaker ?? ""} placeholder="Mówca…" className={`${controlClasses} h-10 px-3`} />
         </label>
-        <label className="flex flex-col text-xs text-muted">
-          Klub
-          <select name="klub" defaultValue={club ?? ""} className="mt-1 rounded-md border border-border bg-surface px-3 py-2 text-sm">
-            <option value="">wszystkie</option>
-            {clubs.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background">
+        <Select name="klub" aria-label="Klub" defaultValue={club ?? ""} wrapperClassName="min-w-0" className="sm:w-44">
+          <option value="">Wszystkie kluby</option>
+          {clubs.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </Select>
+        <button type="submit" className={buttonClasses({ variant: "primary" })}>
           Filtruj
         </button>
+        {(club || speaker) && (
+          <Link href={`/sejm/${sitting.number}/${date}`} className={buttonClasses({ variant: "ghost", className: "col-span-2 sm:col-auto" })}>
+            <X size={15} aria-hidden="true" />
+            Wyczyść
+          </Link>
+        )}
       </form>
 
-      {!day && <p className="text-sm text-muted">Stenogram tego dnia nie został jeszcze pobrany.</p>}
-
-      <p className="text-sm text-muted">{statements.length} wypowiedzi</p>
-      <ol className="flex flex-col gap-2">
-        {statements.map((s) => (
-          <li key={s.id} className="rounded-lg border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-sm font-medium text-foreground">
-                {s.num === 0 ? "Przebieg posiedzenia" : null}
-                {s.num !== 0 && (
-                  <>
-                    {s.speakerFunction ? `${s.speakerFunction} ` : ""}
-                    {s.mpSejmId ? (
-                      <Link href={`/ludzie/${s.mpSejmId}`} className="hover:underline">
-                        {s.speakerName}
-                      </Link>
+      {!day ? (
+        <EmptyState title="Stenogram nie został jeszcze pobrany" description="Pojawi się po kolejnym imporcie danych Sejmu." />
+      ) : (
+        <>
+          <p className="text-[0.8125rem] text-muted">
+            <span className="tnum font-medium text-secondary">{statements.length}</span>{" "}
+            {pluralizePL(statements.length, "wypowiedź", "wypowiedzi", "wypowiedzi")}
+          </p>
+          {statements.length === 0 ? (
+            <EmptyState compact title="Brak wypowiedzi dla wybranych filtrów" />
+          ) : (
+            <StatementList>
+              {statements.map((s) => (
+                <StatementItem
+                  key={s.id}
+                  id={s.id}
+                  source="PLENARY"
+                  title={
+                    s.num === 0 ? (
+                      "Przebieg posiedzenia"
                     ) : (
-                      s.speakerName
-                    )}
-                    {s.club ? ` (${s.club})` : ""}
-                  </>
-                )}
-                {s.rapporteur && <span className="ml-2 text-xs text-muted">sprawozdawca</span>}
-                {s.unspoken && <span className="ml-2 text-xs text-muted">niewygłoszone</span>}
-              </span>
-              <span className="text-xs text-muted">
-                nr {s.num}
-                {s.startTime ? ` · ${formatTimePL(s.startTime)}` : ""}
-                {s.endTime ? `–${formatTimePL(s.endTime)}` : ""}
-              </span>
-            </div>
-            {s.agendaItem && <p className="mt-1 text-xs text-muted">{s.agendaItem}</p>}
-            {s.excerpt ? (
-              <p className="mt-2 text-sm text-muted">
-                {s.excerpt.replace(/\s+/g, " ")}
-                {s.textLength > s.excerpt.length ? " …" : ""}
-              </p>
-            ) : (
-              <p className="mt-2 text-xs text-muted">Treść jeszcze niedostępna.</p>
-            )}
-            <div className="mt-2 flex flex-wrap gap-4 text-xs">
-              <Link href={`/sejm/wypowiedz/${s.id}`} className="font-medium text-foreground hover:underline">
-                Cała wypowiedź
-              </Link>
-              {s.videoUrl && (
-                <a href={s.videoUrl} target="_blank" rel="noopener noreferrer" className="text-muted hover:underline">
-                  Fragment nagrania (HLS) ↗
-                </a>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
+                      <Speaker name={s.speakerName} fn={s.speakerFunction} mpSejmId={s.mpSejmId} club={s.club} />
+                    )
+                  }
+                  meta={`nr ${s.num}${s.startTime ? ` · ${formatTimePL(s.startTime)}` : ""}${s.endTime ? `–${formatTimePL(s.endTime)}` : ""}`}
+                  flags={[s.rapporteur && "sprawozdawca", s.unspoken && "niewygłoszone"].filter(Boolean) as string[]}
+                  context={s.agendaItem}
+                  body={
+                    s.excerpt ? (
+                      <>
+                        {s.excerpt.replace(/\s+/g, " ")}
+                        {s.textLength > s.excerpt.length ? " …" : ""}
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted">Treść jeszcze niedostępna.</span>
+                    )
+                  }
+                  videoUrl={s.videoUrl}
+                />
+              ))}
+            </StatementList>
+          )}
+        </>
+      )}
     </div>
   );
 }

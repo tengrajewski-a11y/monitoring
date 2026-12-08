@@ -1,10 +1,14 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getStatementById } from "@/lib/sejm/queries";
 import { formatDayPL, formatTimePL, isoDay } from "@/lib/sejm/format";
+import { Card, PageHeader } from "@/components/ui";
+import { ExternalLink, Speaker } from "@/components/sejm/StatementItem";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Wypowiedź" };
 
 export default async function StatementPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -22,53 +26,29 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
         }
       : { href: "/sejm", label: "Sejm" };
 
+  const time = `${s.startTime ? ` · ${formatTimePL(s.startTime)}` : ""}${s.endTime ? `–${formatTimePL(s.endTime)}` : ""}`;
+
   return (
     <div className="flex flex-col gap-6">
-      <Link href={back.href} className="text-sm text-muted hover:text-foreground">
-        ← {back.label}
-      </Link>
-      <article className="rounded-lg border border-border bg-surface p-5 sm:p-8">
-        <p className="text-xs uppercase tracking-wide text-muted">
-          {s.source === "PLENARY" ? "Stenogram posiedzenia Sejmu" : "Zapis posiedzenia komisji"} · {formatDayPL(s.date)}
-          {s.startTime ? ` · ${formatTimePL(s.startTime)}` : ""}
-          {s.endTime ? `–${formatTimePL(s.endTime)}` : ""}
-        </p>
-        <h1 className="mt-2 text-xl font-semibold text-foreground">
-          {s.speakerFunction ? `${s.speakerFunction} ` : ""}
-          {s.mp ? (
-            <Link href={`/ludzie/${s.mp.sejmId}`} className="hover:underline">
-              {s.speakerName}
-            </Link>
-          ) : (
-            s.speakerName
-          )}
-          {s.club ? ` (${s.club})` : ""}
-        </h1>
-        {s.agendaItem && <p className="mt-2 text-sm text-muted">{s.agendaItem}</p>}
-        <div className="mt-3 flex flex-wrap gap-4 text-sm">
-          <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
-            Źródło (API Sejmu) ↗
-          </a>
-          {s.videoUrl && (
-            <a href={s.videoUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
-              Fragment nagrania (HLS) ↗
-            </a>
-          )}
-          {s.plenaryDay?.videoUrl && (
-            <a href={s.plenaryDay.videoUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
-              Nagranie obrad ↗
-            </a>
-          )}
-          {s.committeeSitting?.videoUrl && (
-            <a href={s.committeeSitting.videoUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
-              Nagranie posiedzenia ↗
-            </a>
-          )}
-        </div>
-        <div className="mt-6 whitespace-pre-line text-sm leading-relaxed text-foreground">
+      <PageHeader
+        back={back}
+        eyebrow={`${s.source === "PLENARY" ? "Stenogram posiedzenia Sejmu" : "Zapis posiedzenia komisji"} · ${formatDayPL(s.date)}${time}`}
+        title={<Speaker name={s.speakerName} fn={s.speakerFunction} mpSejmId={s.mp?.sejmId} club={s.club} />}
+        description={s.agendaItem ?? undefined}
+      />
+
+      <div className="flex flex-wrap gap-2">
+        <ExternalLink href={s.url}>Źródło (API Sejmu)</ExternalLink>
+        {s.videoUrl && <ExternalLink href={s.videoUrl}>Fragment nagrania</ExternalLink>}
+        {s.plenaryDay?.videoUrl && <ExternalLink href={s.plenaryDay.videoUrl}>Nagranie obrad</ExternalLink>}
+        {s.committeeSitting?.videoUrl && <ExternalLink href={s.committeeSitting.videoUrl}>Nagranie posiedzenia</ExternalLink>}
+      </div>
+
+      <Card padding="lg" as="article">
+        <div className="max-w-[72ch] whitespace-pre-line text-[0.9375rem] leading-[1.7] text-foreground">
           {s.text ?? "Treść wypowiedzi nie została jeszcze pobrana."}
         </div>
-      </article>
+      </Card>
     </div>
   );
 }
