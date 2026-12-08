@@ -46,7 +46,7 @@ export default async function AlertyPage({
         description="Nowe pozycje oraz zmiany statusu i etapu wykryte przy kolejnych odświeżeniach danych — chronologicznie."
       />
 
-      <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+      <div className="relative -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
         <nav aria-label="Filtr dziedziny" className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
           <FilterChip active={!sp.dziedzina} href="/alerty">
             Wszystkie dziedziny

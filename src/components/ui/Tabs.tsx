@@ -19,7 +19,7 @@ export function LinkTabs({
 }) {
   const pathname = usePathname();
   return (
-    <nav aria-label={label} className={clsx("-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0", className)}>
+    <nav aria-label={label} className={clsx("relative -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0", className)}>
       <ul className="flex w-max min-w-full gap-1 border-b border-border">
         {tabs.map((tab) => {
           const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);

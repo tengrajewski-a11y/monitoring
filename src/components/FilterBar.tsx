@@ -75,7 +75,7 @@ export function FilterBar({ domains }: { domains: DomainOption[] }) {
         </button>
       </form>
 
-      <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+      <div className="relative -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
         <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap" role="group" aria-label="Dziedzina">
           <FilterChip active={activeDomain === ""} onClick={() => updateParam("dziedzina", "")}>
             Wszystkie dziedziny

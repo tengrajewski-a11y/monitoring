@@ -56,8 +56,8 @@ export default async function LoginPage({
         <div className="flex flex-1 flex-col items-center justify-center">
           <div className="w-full max-w-sm">
             <div className="flex flex-col items-center text-center lg:hidden">
-              <div className="w-40">
-                <ChannelOrbit />
+              <div className="w-56">
+                <ChannelOrbit tile="sm" />
               </div>
               <Wordmark size="lg" className="mt-4" />
             </div>

@@ -7,7 +7,7 @@ import { SYMBOL_RING } from "./Brand";
  * Dekoracyjny motyw kanałów (ekran logowania): kafelki wszystkich kanałów na
  * orbicie wokół symbolu. Skaluje się z kontenerem (kwadrat), bez danych.
  */
-export function ChannelOrbit({ className }: { className?: string }) {
+export function ChannelOrbit({ className, tile = "md" }: { className?: string; tile?: "sm" | "md" }) {
   const n = CHANNEL_ORDER.length;
   return (
     <div className={clsx("relative aspect-square w-full", className)} aria-hidden="true">
@@ -45,10 +45,13 @@ export function ChannelOrbit({ className }: { className?: string }) {
           <span
             key={id}
             title={CHANNELS[id].label}
-            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-[9px] bg-surface p-0.5 shadow-sm ring-1 ring-border"
+            className={clsx(
+              "absolute -translate-x-1/2 -translate-y-1/2 bg-surface shadow-sm ring-1 ring-border",
+              tile === "sm" ? "rounded-[7px] p-px" : "rounded-[9px] p-0.5",
+            )}
             style={{ left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 41 * Math.sin(a)}%` }}
           >
-            <ChannelIcon channel={id} size="md" />
+            <ChannelIcon channel={id} size={tile === "sm" ? "sm" : "md"} />
           </span>
         );
       })}

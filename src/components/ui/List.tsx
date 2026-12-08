@@ -48,7 +48,7 @@ export function ListRow({
 /** Tabela — na telefonie przewijana w kontenerze (strona nie przewija się poziomo). */
 export function Table({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={clsx("overflow-x-auto rounded-lg border border-border bg-surface shadow-xs", className)}>
+    <div className={clsx("relative overflow-x-auto rounded-lg border border-border bg-surface shadow-xs", className)}>
       <table className="w-full border-collapse text-left text-sm">{children}</table>
     </div>
   );

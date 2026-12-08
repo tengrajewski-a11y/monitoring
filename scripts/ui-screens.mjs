@@ -123,7 +123,12 @@ for (const scheme of SCHEMES) {
         return null;
       });
       await page.waitForTimeout(250);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      // Strony 404 celowo zwracają status 404 — to nie błąd konsoli.
+      if (opts.expect404 || name === "nie-znaleziono" || name === "wkrotce-sejm") {
+        for (let i = errors.length - 1; i >= 0; i--) if (/status of 404/.test(errors[i])) errors.splice(i, 1);
+      }
+      // Porównanie z zadaną szerokością (na mobile Chromium poszerza viewport układu, gdy coś wystaje).
+      const overflow = await page.evaluate((w) => document.documentElement.scrollWidth - w, width);
       const file = path.join(outDir, `${name}-${width}-${scheme}.png`);
       await page.screenshot({ path: file, fullPage: true });
 
@@ -135,7 +140,8 @@ for (const scheme of SCHEMES) {
           samples.push(
             await page.evaluate(() => {
               const el = document.activeElement;
-              if (!el || el === document.body) return null;
+              // Pomijamy body i nakładkę narzędzi deweloperskich Next.js (tylko w `next dev`).
+              if (!el || el === document.body || el.tagName === "NEXTJS-PORTAL") return null;
               const cs = getComputedStyle(el);
               const visible =
                 (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) ||
