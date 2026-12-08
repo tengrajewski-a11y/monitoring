@@ -14,8 +14,11 @@ const ARCH = { 0: "ia32", 1: "x64", 2: "armv7l", 3: "arm64", 4: "universal" };
 
 async function copyResources(resourcesDir, platform, arch) {
   const target = `${platform}-${arch}`;
+  // Windows na ARM64: brak natywnych binariów PostgreSQL dla tej platformy — używamy x64,
+  // które Windows 11 ARM uruchamia w emulacji (aplikacja Electron działa natywnie na ARM64).
+  const pgTarget = target === "win32-arm64" ? "win32-x64" : target;
   const { preparePostgres } = await import("./fetch-postgres.mjs");
-  const pgSrc = preparePostgres(target);
+  const pgSrc = preparePostgres(pgTarget);
   for (const [src, dst] of [
     [path.join(DIST, "server"), path.join(resourcesDir, "server")],
     [path.join(DIST, "migrations"), path.join(resourcesDir, "migrations")],
@@ -27,7 +30,7 @@ async function copyResources(resourcesDir, platform, arch) {
     fs.cpSync(src, dst, { recursive: true, verbatimSymlinks: true });
   }
   fs.rmSync(path.join(resourcesDir, "pg", ".omnitoring-pg"), { force: true });
-  console.log(`  • afterPack: server + migrations + pg (${target}) → ${resourcesDir}`);
+  console.log(`  • afterPack: server + migrations + pg (${pgTarget}) → ${resourcesDir}`);
 }
 
 async function afterPack(context) {

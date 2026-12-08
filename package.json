@@ -23,6 +23,7 @@
     "desktop:dev": "node scripts/desktop/build.mjs && electron dist/desktop/app",
     "desktop:dist:linux": "node scripts/desktop/build.mjs --pg=linux-x64 && node scripts/desktop/dist.mjs linux",
     "desktop:dist:win": "node scripts/desktop/build.mjs --pg=win32-x64 && node scripts/desktop/dist.mjs win",
+    "desktop:dist:win:arm64": "node scripts/desktop/build.mjs --pg=win32-x64 && node scripts/desktop/dist.mjs win-arm64",
     "desktop:dist:mac": "node scripts/desktop/build.mjs --pg=darwin-arm64,darwin-x64 && node scripts/desktop/build-mac.mjs",
     "desktop:verify:linux": "xvfb-run -a node scripts/desktop/verify-linux.mjs",
     "desktop:verify:packages": "node scripts/desktop/verify-packages.mjs"
