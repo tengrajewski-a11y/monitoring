@@ -89,6 +89,21 @@ export function toTsQuery(q: ParsedQuery, mode: "and" | "or" = "and"): string | 
   return [joined, ...q.excluded.map((t) => `!${termExpr(t)}`)].join(" & ");
 }
 
+/**
+ * Frazy (np. marka i produkty klienta) → jedno zapytanie OR: każda fraza jako
+ * sekwencja rdzeni (`a:* <-> b:*`). Wynik bezpieczny dla to_tsquery; null, gdy pusto.
+ */
+export function phrasesTsQuery(phrases: readonly string[], max = 20): string | null {
+  const parts: string[] = [];
+  for (const phrase of phrases.slice(0, max)) {
+    const parsed = parseQuery(`"${phrase.replace(/["„”]/g, " ")}"`);
+    const expr = toTsQuery({ terms: parsed.terms, phrases: parsed.phrases, excluded: [] }, "and");
+    if (expr && !parts.includes(expr)) parts.push(expr);
+  }
+  if (parts.length === 0) return null;
+  return parts.length === 1 ? parts[0] : `(${parts.join(" | ")})`;
+}
+
 /** Rdzeń → wyrażenie tsquery: prefiks dla rdzeni ≥ 4 znaków, lista form dla krótkich. */
 export function termExpr(stem: string): string {
   if (!isShortStem(stem)) return `${stem}:*`;

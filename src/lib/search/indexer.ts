@@ -53,6 +53,8 @@ export function documentHash(doc: IndexableDocument): string {
     [...doc.domainIds].sort(),
     doc.visibility ?? "domain",
     doc.meta ?? null,
+    // Dopisywane tylko gdy niepuste — nie zmienia hashy dokumentów zindeksowanych wcześniej.
+    ...(doc.clientIds?.length ? [[...doc.clientIds].sort()] : []),
   ]);
   return createHash("sha256").update(payload).digest("hex");
 }
@@ -113,7 +115,7 @@ async function writeDocument(db: PrismaClient, p: PreparedDoc, provider: Embeddi
     return Prisma.sql`(
       ${randomUUID()}, ${doc.kind}, ${doc.refId}, ${i}, ${doc.docType}, ${doc.source ?? null},
       ${doc.title}, ${chunk}, ${doc.url}, ${date}, ${doc.domainIds}::text[], ${doc.visibility ?? "domain"},
-      ${meta}::jsonb, ${tsvectorSql(doc.title, chunk, doc.keywords ?? "")}, ${vector}::vector, ${dims}, ${model}, now()
+      ${doc.clientIds ?? []}::text[], ${meta}::jsonb, ${tsvectorSql(doc.title, chunk, doc.keywords ?? "")}, ${vector}::vector, ${dims}, ${model}, now()
     )`;
   });
 
@@ -121,7 +123,7 @@ async function writeDocument(db: PrismaClient, p: PreparedDoc, provider: Embeddi
     db.$executeRaw`DELETE FROM "SearchChunk" WHERE kind = ${doc.kind} AND "refId" = ${doc.refId}`,
     db.$executeRaw`INSERT INTO "SearchChunk" (
         id, kind, "refId", "chunkIndex", "docType", source, title, text, url, date, "domainIds", visibility,
-        meta, tsv, embedding, "embeddingDims", "embeddingModel", "createdAt")
+        "clientIds", meta, tsv, embedding, "embeddingDims", "embeddingModel", "createdAt")
       VALUES ${Prisma.join(rows)}`,
     db.searchDocument.upsert({
       where: { kind_refId: { kind: doc.kind, refId: doc.refId } },

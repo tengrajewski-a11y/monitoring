@@ -17,17 +17,22 @@ import { isStaffRole } from "./roles";
 
 export type Viewer = { role: UserRole; clientId: string | null };
 
-export type AccessScope = { all: true } | { all: false; domainIds: string[] };
+/**
+ * `clientId` (tylko CLIENT) — klient użytkownika; zawęża rekordy udostępnione
+ * konkretnym klientom (dziennik agencji, dokumenty `client` w indeksie wyszukiwania).
+ */
+export type AccessScope = { all: true } | { all: false; domainIds: string[]; clientId?: string | null };
 
 /** Ustala zakres danych widocznych dla użytkownika. */
 export async function resolveAccessScope(viewer: Viewer): Promise<AccessScope> {
   if (isStaffRole(viewer.role)) return { all: true };
   if (viewer.role !== "CLIENT" || !viewer.clientId) return { all: false, domainIds: [] };
-  const rows = await prisma.clientDomain.findMany({
-    where: { clientId: viewer.clientId, client: { active: true }, domain: { active: true } },
-    select: { domainId: true },
+  const client = await prisma.client.findFirst({
+    where: { id: viewer.clientId, active: true },
+    select: { domains: { where: { domain: { active: true } }, select: { domainId: true } } },
   });
-  return { all: false, domainIds: rows.map((r) => r.domainId) };
+  if (!client) return { all: false, domainIds: [] };
+  return { all: false, domainIds: client.domains.map((r) => r.domainId), clientId: viewer.clientId };
 }
 
 /** Warunek widoczności pozycji monitoringu dla danego zakresu. */

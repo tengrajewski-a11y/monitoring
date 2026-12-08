@@ -14,6 +14,9 @@ export type DocType =
   | "wypowiedz"
   | "artykul"
   | "post"
+  | "wpis"
+  | "interesariusz"
+  | "proces"
   | "inne";
 
 export const DOC_TYPES: readonly DocType[] = [
@@ -27,6 +30,9 @@ export const DOC_TYPES: readonly DocType[] = [
   "wypowiedz",
   "artykul",
   "post",
+  "wpis",
+  "interesariusz",
+  "proces",
   "inne",
 ];
 
@@ -41,6 +47,9 @@ export const DOC_TYPE_LABEL: Record<DocType, string> = {
   wypowiedz: "Wypowiedź",
   artykul: "Artykuł",
   post: "Post",
+  wpis: "Wpis dziennika",
+  interesariusz: "Interesariusz",
+  proces: "Proces śledzony",
   inne: "Inne",
 };
 
@@ -52,9 +61,10 @@ export function isDocType(v: string): v is DocType {
  * Widoczność dokumentu w indeksie:
  *  - `domain` — klient widzi, gdy dokument ma co najmniej jedną z jego dziedzin (jak MonitoringItem w DAL),
  *  - `public` — każdy zalogowany (np. porządek obrad komisji — dane publiczne, jak `getCommittees`),
- *  - `staff`  — tylko zespół agencji (np. transkrypcje — materiał roboczy).
+ *  - `staff`  — tylko zespół agencji (np. transkrypcje — materiał roboczy),
+ *  - `client` — tylko klienci wymienieni w `clientIds` (np. wpis dziennika udostępniony klientowi).
  */
-export type Visibility = "domain" | "public" | "staff";
+export type Visibility = "domain" | "public" | "staff" | "client";
 
 /**
  * Dokument do zindeksowania — wspólny kształt produkowany przez adaptery
@@ -82,6 +92,8 @@ export type IndexableDocument = {
   date?: Date | null;
   domainIds: string[];
   visibility?: Visibility;
+  /** Klienci, którym udostępniono dokument (dla `visibility: "client"`). */
+  clientIds?: string[];
   /** Dowolne metadane (np. externalUrl, mówca, klub) — serializowane do JSON. */
   meta?: Record<string, unknown>;
 };
