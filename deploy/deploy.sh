@@ -9,8 +9,8 @@ git pull
 echo "==> Instaluję zależności"
 npm ci
 
-echo "==> Synchronizuję schemat bazy danych"
-npm run db:push
+echo "==> Stosuję migracje bazy danych (prisma migrate deploy)"
+npm run db:migrate
 
 echo "==> Buduję aplikację produkcyjnie"
 npm run build

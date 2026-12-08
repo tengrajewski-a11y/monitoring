@@ -164,6 +164,12 @@ export const DOMAIN_MEDIA_QUERIES: Record<string, { terms: string[]; hashtags: s
     hashtags: ["ecommerce", "handel", "UOKiK"],
     euTerms: ["EU consumer protection", "EU e-commerce", "Digital Fairness Act", "EU retail"],
   },
+  tyton: {
+    terms: ["wyroby tytoniowe", "e-papierosy", "saszetki nikotynowe", "akcyza na papierosy", "ustawa antytytoniowa"],
+    hashtags: ["epapierosy", "tytoń", "nikotyna"],
+    // Kontekst unijny w samym zapytaniu — ogólne "smoking"/"tobacco" przynosi głównie newsy medyczne z USA.
+    euTerms: ["Tobacco Products Directive", "Tobacco Excise Directive", "EU tobacco tax", "EU nicotine pouches", "EU e-cigarettes"],
+  },
 };
 
 export function domainQueryTerms(domain: { slug: string; name: string }): string[] {

@@ -148,6 +148,27 @@ export const DOMAINS: DomainDefinition[] = [
     euExclude: ["final consumers of fuels"],
     keywordExclusions: ["handl ludźmi", "handel ludźmi"],
   },
+  {
+    slug: "tyton",
+    name: "Tytoń i wyroby nikotynowe",
+    description:
+      "Wyroby tytoniowe, e-papierosy, saszetki i inne wyroby nikotynowe, akcyza na tytoń, ograniczenia sprzedaży i reklamy, ochrona zdrowia przed skutkami palenia.",
+    color: "#6E6A2F",
+    icon: "leaf",
+    order: 5,
+    keywords: [
+      "tytoń", "tytoni", "tytoniow", "wyrob tytoniow", "papieros", "e-papieros",
+      "papierosów elektroniczn", "papierosy elektroniczn", "nikotyn",
+      "wyrob nowatorsk", "podgrzewacz tytoniu", "susz tytoniow", "palenia tytoniu",
+      "palenie tytoniu", "płyn do papierosów", "akcyz na wyrob tytoniow",
+      "akcyzy na wyroby tytoniowe", "tobacco",
+    ],
+    euKeywords: [
+      "tobacco", "nicotine", "cigarette", "e-cigarette", "smoking", "smoke-free",
+      "heated tobacco", "excise duty on manufactured tobacco",
+    ],
+    euExclude: ["smoke detector"],
+  },
 ];
 
 /* ------------------------------------------------------------------------ */
