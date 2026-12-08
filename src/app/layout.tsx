@@ -19,7 +19,25 @@ const newsreader = Newsreader({
   display: "swap",
 });
 
+/** Publiczny adres aplikacji (absolutne URL-e obrazu OG). Opcjonalny — APP_URL w .env. */
+function resolveMetadataBase(): URL {
+  const candidates = [
+    process.env.APP_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`,
+  ];
+  for (const c of candidates) {
+    if (!c) continue;
+    try {
+      return new URL(c);
+    } catch {
+      /* niepoprawny adres — próbujemy dalej */
+    }
+  }
+  return new URL("http://127.0.0.1:3000");
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: {
     template: "%s · Omnitoring",
     default: "Omnitoring — All Channels. One Intelligence.",
