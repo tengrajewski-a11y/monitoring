@@ -1,0 +1,25 @@
+[
+ {
+  "type": "post",
+  "id": "7400000000000000009",
+  "linkedinUrl": "https://www.linkedin.com/posts/jan-kowalski_aiact-activity-7400000000000000009-Xy01",
+  "content": "AI Act — praktyczne wnioski po pierwszym roku stosowania.",
+  "author": {
+   "publicIdentifier": "jan-kowalski",
+   "type": "profile",
+   "name": "Jan Kowalski",
+   "linkedinUrl": "https://www.linkedin.com/in/jan-kowalski"
+  },
+  "postedAt": {
+   "timestamp": 1796630400000,
+   "date": "2026-12-07T08:00:00.000Z",
+   "postedAgoShort": "5h"
+  },
+  "postImages": [],
+  "engagement": {
+   "likes": 13,
+   "comments": 1,
+   "shares": 9
+  }
+ }
+]

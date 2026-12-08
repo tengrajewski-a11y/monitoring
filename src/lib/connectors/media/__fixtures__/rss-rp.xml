@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title><![CDATA[www.rp.pl]]></title>
+<link><![CDATA[https://www.rp.pl/]]></link>
+<description><![CDATA[www.rp.pl]]></description>
+<language>pl-PL</language>
+<copyright><![CDATA[2026]]></copyright>
+<lastBuildDate>Mon, 07 Dec 2026 13:33:23 +0100</lastBuildDate>
+<atom:link href="https://www.rp.pl/rss_main" rel="self" type="application/rss+xml"></atom:link>
+<image><title><![CDATA[https://www.rp.pl]]></title>
+<link><![CDATA[https://www.rp.pl]]></link>
+<url>https://www.rp.pl/img/logo.png</url>
+</image>
+<item>
+<guid isPermaLink="true"><![CDATA[https://www.rp.pl/spoleczenstwo/art45599761-alerty-rcb-trafia-do-mobywatela-bedzie-mozna-otrzymywac-ostrzezenia-z-calej-polski]]></guid>
+<mainProfile><![CDATA[Społeczeństwo]]></mainProfile>
+<title><![CDATA[Alerty RCB trafią do mObywatela. Będzie można otrzymywać ostrzeżenia z całej Polski]]></title>
+<link><![CDATA[https://www.rp.pl/spoleczenstwo/art45599761-alerty-rcb-trafia-do-mobywatela-bedzie-mozna-otrzymywac-ostrzezenia-z-calej-polski]]></link>
+<description><![CDATA[Ważna zmiana w aplikacji mObywatel. Użytkownicy otrzymają dostęp do alertów RCB, będą mogli przeglądać wcześniejsze ostrzeżenia i wybierać powiaty, z których chcą otrzymywać powiadomienia. Wdrożenie nowej funkcji rozpocznie się w nocy z poniedziałku na wtorek.]]></description>
+<category>Społeczeństwo</category>
+<pubDate>Mon, 07 Dec 2026 13:29:24 +0100</pubDate>
+<enclosure length="0" type="image/jpeg" url="https://i.gremicdn.pl/image/free/7f71af2fb3570943e578c936844131ba/?t=crop:4608:2014:nowe:0:529,resize:fill:600:300,enlarge:1"></enclosure>
+<author>Urszula Lesman</author>
+<redirectUrl></redirectUrl>
+<pay_status>Free</pay_status>
+</item>
+<item>
+<guid isPermaLink="true"><![CDATA[https://turystyka.rp.pl/zanim-wyjedziesz/art45599831-coraz-wiecej-polakow-na-sardynii-ponad-dwukrotny-wzrost-w-dwa-lata-i-awans-do-pierwszej-piatki]]></guid>
+<mainProfile><![CDATA[Zanim Wyjedziesz]]></mainProfile>
+<title><![CDATA[Coraz więcej Polaków na Sardynii. Ponad dwukrotny wzrost w dwa lata i awans do pierwszej piątki]]></title>
+<link><![CDATA[https://turystyka.rp.pl/zanim-wyjedziesz/art45599831-coraz-wiecej-polakow-na-sardynii-ponad-dwukrotny-wzrost-w-dwa-lata-i-awans-do-pierwszej-piatki]]></link>
+<description><![CDATA[W 2025 roku sardyńskie obiekty noclegowe zarejestrowały prawie 142 tysiące turystów z Polski i ponad 608 tysięcy noclegów. Od 2023 roku obie te liczby wzrosły o ponad 100 procent.]]></description>
+<category>Zanim Wyjedziesz</category>
+<pubDate>Mon, 07 Dec 2026 13:27:30 +0100</pubDate>
+<enclosure length="0" type="image/jpeg" url="https://i.gremicdn.pl/image/free/fc43ab10fe92310227f83c39e5a5d4aa/?t=crop:2045:894:nowe:0:300.57690488375,resize:fill:600:300,enlarge:1"></enclosure>
+<author>Nelly Kamińska</author>
+<redirectUrl></redirectUrl>
+<pay_status>Free</pay_status>
+</item>
+<item>
+<guid isPermaLink="true"><![CDATA[https://www.rp.pl/polityka/art45599791-kompetencje-przyszlosci-w-samorzadach-debata-na-forum-liderow-samorzadowych]]></guid>
+<mainProfile><![CDATA[Polityka]]></mainProfile>
+<title><![CDATA[Kompetencje przyszłości w samorządach. Debata na Forum Liderów Samorządowych]]></title>
+<link><![CDATA[https://www.rp.pl/polityka/art45599791-kompetencje-przyszlosci-w-samorzadach-debata-na-forum-liderow-samorzadowych]]></link>
+<description><![CDATA[Budowanie zaufania mieszkańców, reagowanie na sytuacje kryzysowe, wykorzystywanie nowych technologii i podejmowanie decyzji w warunkach niepewności – o zmieniającej się roli włodarzy miast i gmin będą rozmawiać uczestnicy Forum Liderów Samorządowych w Warszawie.]]></description>
+<category>Polityka</category>
+<pubDate>Mon, 07 Dec 2026 13:23:51 +0100</pubDate>
+<enclosure length="0" type="image/jpeg" url="https://i.gremicdn.pl/image/free/730ea415d16f1cac949d467d81bad7a4/?t=crop:3024:1321:nowe:0:4.3032182345569,resize:fill:600:300,enlarge:1"></enclosure>
+<author>Robert Biskupski</author>
+<redirectUrl></redirectUrl>
+<pay_status>Preview</pay_status>
+</item>
+</channel>
+</rss>

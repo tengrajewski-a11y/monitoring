@@ -1,0 +1,56 @@
+{
+ "data": {
+  "data": [
+   {
+    "id": "1866000000000000001",
+    "text": "Nowe przepisy o OZE trafiają do Sejmu. Ministerstwo Energii przedstawiło projekt.",
+    "created_at": "2026-12-07T10:15:00.000Z",
+    "author_id": "111",
+    "lang": "pl",
+    "public_metrics": {
+     "retweet_count": 4,
+     "reply_count": 2,
+     "like_count": 31,
+     "quote_count": 1,
+     "bookmark_count": 3,
+     "impression_count": 1520
+    }
+   },
+   {
+    "id": "1866000000000000002",
+    "text": "AI Act: Komisja publikuje wytyczne",
+    "created_at": "2026-12-06T08:00:00.000Z",
+    "author_id": "222",
+    "lang": "pl",
+    "public_metrics": {
+     "retweet_count": 0,
+     "reply_count": 0,
+     "like_count": 5,
+     "quote_count": 0
+    }
+   }
+  ],
+  "includes": {
+   "users": [
+    {
+     "id": "111",
+     "name": "Jan Kowalski",
+     "username": "jkowalski"
+    },
+    {
+     "id": "222",
+     "name": "Tech Policy PL",
+     "username": "techpolicypl"
+    }
+   ]
+  },
+  "meta": {
+   "result_count": 2,
+   "newest_id": "1866000000000000001",
+   "oldest_id": "1866000000000000002"
+  }
+ },
+ "error": null,
+ "successful": true,
+ "log_id": "log_fixture_x"
+}

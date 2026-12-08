@@ -1,0 +1,149 @@
+{
+  "posts": [
+    {
+      "uri": "at://did:plc:jsvsxjhjhl3im2fonra3apcs/app.bsky.feed.post/3n3zfuldxpk2a",
+      "cid": "bafyreihjjlq3kjzuieemy3a4vwvfr4poprelj7zplwklcqdfdb2twbwwee",
+      "author": {
+        "did": "did:plc:jsvsxjhjhl3im2fonra3apcs",
+        "handle": "coachkk.bsky.social",
+        "displayName": "CoachKK",
+        "createdAt": "2024-11-06T19:42:38.884Z"
+      },
+      "record": {
+        "$type": "app.bsky.feed.post",
+        "createdAt": "2026-12-06T18:05:41.774Z",
+        "embed": {
+          "$type": "app.bsky.embed.external",
+          "external": {
+            "description": "YouTube video by RockTheNights Oze Toni",
+            "thumb": {
+              "$type": "blob",
+              "ref": {
+                "$link": "bafkreibnrc2eounth7kewyk7var7p62yu7gabxep7ofh66po7kp7mexn2i"
+              },
+              "mimeType": "image/jpeg",
+              "size": 73841
+            },
+            "title": "Michael Stanley Band - My Town (1983 - USA # 39)",
+            "uri": "https://youtu.be/p6tnFfbp2vw"
+          }
+        },
+        "facets": [
+          {
+            "features": [
+              {
+                "$type": "app.bsky.richtext.facet#link",
+                "uri": "https://youtu.be/p6tnFfbp2vw"
+              }
+            ],
+            "index": {
+              "byteEnd": 20,
+              "byteStart": 0
+            }
+          }
+        ],
+        "langs": [
+          "en"
+        ],
+        "reply": {
+          "parent": {
+            "cid": "bafyreigkc46vf5vwmfpofix7jkfbmlaqxsshn5fiesttbmx7icuw2hotmm",
+            "uri": "at://did:plc:hhleck4pj4cl2dpuuncpzlg7/app.bsky.feed.post/3n3zfimyj7w2o"
+          },
+          "root": {
+            "cid": "bafyreigkc46vf5vwmfpofix7jkfbmlaqxsshn5fiesttbmx7icuw2hotmm",
+            "uri": "at://did:plc:hhleck4pj4cl2dpuuncpzlg7/app.bsky.feed.post/3n3zfimyj7w2o"
+          }
+        },
+        "text": "youtu.be/p6tnFfbp2vw"
+      },
+      "bookmarkCount": 0,
+      "replyCount": 0,
+      "repostCount": 0,
+      "likeCount": 10,
+      "quoteCount": 0,
+      "indexedAt": "2026-12-06T18:05:42.448Z",
+      "labels": []
+    },
+    {
+      "uri": "at://did:plc:ev7qzp2erij7zeobtisgmgio/app.bsky.feed.post/3n3ym626dch2l",
+      "cid": "bafyreihtusil5o4r4fzcoezouvfnlr4kddn7mjm2wsmixwwyxvn6qdp5ka",
+      "author": {
+        "did": "did:plc:ev7qzp2erij7zeobtisgmgio",
+        "handle": "atakumlucfd.bsky.social",
+        "displayName": "",
+        "createdAt": "2026-11-08T07:32:00.379Z"
+      },
+      "record": {
+        "$type": "app.bsky.feed.post",
+        "createdAt": "2026-12-06T10:25:40.465559Z",
+        "embed": {
+          "$type": "app.bsky.embed.external",
+          "external": {
+            "description": "Baseus'un yeni dış mekan kamerası, çift lensli yapısı ve SpotTrack özelliğiyle dikkat çekiyor. Abonelik ücreti gerektirmeyen cihaz, yerel depolama desteği sunuyor.",
+            "thumb": {
+              "$type": "blob",
+              "ref": {
+                "$link": "bafkreidniw7rqvcbziruyqzbt36epr6ge3n4lp7fwprtmgp6mwznm2w5fe"
+              },
+              "mimeType": "image/webp",
+              "size": 38676
+            },
+            "title": "Baseus U2 Pro Çift Lensli Güvenlik Kamerası İncelemesi ve Özellikleri",
+            "uri": "https://atakumlu.cfd/teknoloji/baseus-u2-pro-cift-lensli-guvenlik-kamerasi-incelemesi-ve-ozellikleri.html"
+          }
+        },
+        "facets": [
+          {
+            "features": [
+              {
+                "$type": "app.bsky.richtext.facet#tag",
+                "tag": "haber"
+              }
+            ],
+            "index": {
+              "byteEnd": 271,
+              "byteStart": 265
+            }
+          },
+          {
+            "features": [
+              {
+                "$type": "app.bsky.richtext.facet#tag",
+                "tag": "turkcehaber"
+              }
+            ],
+            "index": {
+              "byteEnd": 284,
+              "byteStart": 272
+            }
+          },
+          {
+            "features": [
+              {
+                "$type": "app.bsky.richtext.facet#link",
+                "uri": "https://atakumlu.cfd/teknoloji/baseus-u2-pro-cift-lensli-guvenlik-kamerasi-incelemesi-ve-ozellikleri.html"
+              }
+            ],
+            "index": {
+              "byteEnd": 263,
+              "byteStart": 158
+            }
+          }
+        ],
+        "langs": [
+          "tr"
+        ],
+        "text": "Baseus U2 Pro Çift Lensli Güvenlik Kamerası İncelemesi ve Özellikleri\n\nBaseus'un yeni dış mekan kamerası, çift lensli yapısı ve SpotTrack öze…\n\nhttps://atakumlu.cfd/teknoloji/baseus-u2-pro-cift-lensli-guvenlik-kamerasi-incelemesi-ve-ozellikleri.html\n\n#haber #turkcehaber\n\nTelegram: t.me/atakumlucfd"
+      },
+      "bookmarkCount": 0,
+      "replyCount": 0,
+      "repostCount": 0,
+      "likeCount": 0,
+      "quoteCount": 0,
+      "indexedAt": "2026-12-06T10:25:42.841Z",
+      "labels": []
+    }
+  ],
+  "cursor": "eyJzIjpbMTc5NjQwMDkyODAwMCwiZGlkOnBsYzpqdXZreTUybGxobzc3cms1djRzdzd4NG0iLCIzbjN1NnJuZ3g1MzJpIl19"
+}

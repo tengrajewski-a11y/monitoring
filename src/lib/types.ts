@@ -8,6 +8,7 @@ export type NormalizedItemKind =
   | "KOMUNIKAT_UE"
   | "WNIOSEK_UE"
   | "ARTYKUL_MEDIALNY"
+  | "WPIS_SOCIAL"
   | "INNE";
 
 export type NormalizedItemStatus =
@@ -39,4 +40,54 @@ export type ConnectorResult = {
   items: NormalizedItem[];
   isFallback: boolean;
   errorMessage?: string;
+};
+
+// --- Monitoring mediów i social media ---------------------------------------
+
+/** MEDIA = artykuły/komunikaty (portale, agencje, gov.pl); SOCIAL = wpisy w mediach społecznościowych. */
+export type MediaSourceType = "MEDIA" | "SOCIAL";
+
+/** Liczniki zaangażowania (tylko te, które platforma podaje). */
+export type MediaMetrics = Partial<
+  Record<"likes" | "shares" | "replies" | "quotes" | "views" | "comments" | "reactions" | "bookmarks", number>
+>;
+
+/** Wspólny kształt wzmianki produkowany przez konektory mediów / social media. */
+export type MediaItem = {
+  /** Identyfikator platformy, np. "google-news", "rss:rp", "mastodon", "bluesky", "apify:facebook". */
+  platform: string;
+  sourceType: MediaSourceType;
+  /** Stabilny identyfikator w obrębie źródła (np. "url:<hash>", "bluesky:at://…"). */
+  externalId: string;
+  url: string;
+  title: string;
+  summary?: string;
+  author?: string;
+  /** Wydawca / medium / kanał (zapisywany w MonitoringItem.institution). */
+  publisher?: string;
+  publishedAt?: Date;
+  metrics?: MediaMetrics;
+  /** Dziedziny przypisane z góry (np. branżowy kanał RSS, zapytanie dziedzinowe). */
+  domainSlugs?: string[];
+  /** Frazy obserwowane, dla których konektor znalazł tę pozycję (zapytanie wyszukiwania). */
+  matchedPhrases?: string[];
+  /**
+   * true = pozycja trafia do bazy tylko, jeśli pasuje do słów kluczowych dziedzin
+   * lub fraz obserwowanych (np. ogólne kanały RSS). false = źródło jest już tematyczne.
+   */
+  requireRelevance?: boolean;
+  lang?: string;
+  raw?: unknown;
+};
+
+export type MediaConnectorResult = {
+  items: MediaItem[];
+  /** Konektory mediów nigdy nie podstawiają danych przykładowych — zawsze false. */
+  isFallback: boolean;
+  errorMessage?: string;
+  /** Konektor pominięty (brak klucza/konfiguracji) — to nie jest błąd. */
+  skipped?: boolean;
+  skipReason?: string;
+  /** Informacja dodatkowa do logu (np. liczba płatnych wywołań i koszt). */
+  note?: string;
 };

@@ -1,0 +1,34 @@
+{
+ "data": {
+  "code": 0,
+  "message": "success",
+  "requestId": "req-1",
+  "recordTime": "2026-12-07T10:00:00Z",
+  "data": {
+   "results": [
+    {
+     "post_id": "pfbid0abc",
+     "message": "Ministerstwo Zdrowia ogłosiło nową listę refundacyjną.",
+     "url": "https://www.facebook.com/MZGOVPL/posts/pfbid0abc",
+     "author": {
+      "name": "Ministerstwo Zdrowia",
+      "id": "100064"
+     },
+     "timestamp": 1796637600,
+     "reactions_count": 120,
+     "comments_count": 33,
+     "reshare_count": 12
+    },
+    {
+     "post_id": "pfbid0def",
+     "message": "",
+     "url": "https://www.facebook.com/x/posts/pfbid0def"
+    }
+   ],
+   "cursor": "next"
+  }
+ },
+ "error": null,
+ "successful": true,
+ "log_id": "log_fixture_fb"
+}

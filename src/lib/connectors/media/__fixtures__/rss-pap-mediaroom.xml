@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:og="http://ogp.me/ns#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:schema="http://schema.org/" xmlns:sioc="http://rdfs.org/sioc/ns#" xmlns:sioct="http://rdfs.org/sioc/types#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" version="2.0" xml:base="https://pap-mediaroom.pl/">
+  <channel>
+    <title>RSS - Wszystkie kategorie</title>
+    <link>https://pap-mediaroom.pl/</link>
+    <description/>
+    <language>pl</language>
+    
+    <item>
+  <title>Global 100% RE Ukraine otworzyła Biuro Europejskie w Warszawie </title>
+  <link>https://pap-mediaroom.pl/biznes-i-finanse/global-100-re-ukraine-otworzyla-biuro-europejskie-w-warszawie</link>
+  <description>Nowa placówka ma ułatwić europejskim przedsiębiorstwom i organizacjom branżowym dostęp do ukraińskiego rynku odnawialnych źródeł energii.</description>
+  <pubDate>pon., 12/07/2026 - 13:23</pubDate>
+    <dc:creator/>
+    <guid isPermaLink="true">https://pap-mediaroom.pl/%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20_</guid>
+    </item>
+<item>
+  <title>„Efekt Chopina” w obszarze edukacyjnym - wielkie zakończenie roku </title>
+  <link>https://pap-mediaroom.pl/ludzie-i-kultura/efekt-chopina-w-obszarze-edukacyjnym-wielkie-zakonczenie-roku</link>
+  <description>Powoli zbliża się koniec tegorocznej edycji projektu „Efekt Chopina”, która przyniosła 259 wydarzeń edukacyjnych, ponad 100 fortepianów i pianin dostarczanych do wszystkich województw w Polsce oraz około 50 podróżujących artystów i zespołów z autorskimi programami umuzykalniającymi.</description>
+  <pubDate>pon., 12/07/2026 - 12:52</pubDate>
+    <dc:creator/>
+    <guid isPermaLink="true">https://pap-mediaroom.pl/%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20_</guid>
+    </item>
+
+  </channel>
+</rss>

@@ -1,0 +1,30 @@
+{
+ "data": {
+  "output": {
+   "found": true,
+   "data": {
+    "videos": [
+     {
+      "id": "7450000000000000001",
+      "url": "https://www.tiktok.com/@energiapl/video/7450000000000000001",
+      "caption": "Fotowoltaika na dachu — ile naprawdę oszczędzasz? #OZE",
+      "author": "energiapl",
+      "authorName": "Energia PL",
+      "createdUtc": 1796620000,
+      "views": 15400,
+      "likes": 820,
+      "comments": 41,
+      "shares": 17,
+      "region": "PL"
+     }
+    ]
+   }
+  },
+  "provider": "AnyAPI",
+  "items": 1,
+  "replayed": false,
+  "cost_usd": 0.003
+ },
+ "error": null,
+ "successful": true
+}

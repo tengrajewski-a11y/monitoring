@@ -102,6 +102,28 @@ const envSchema = z.object({
       message: 'COOKIE_SECURE może mieć wartość "auto", "true" albo "false".',
     }),
 
+  // --- Monitoring mediów (wszystkie opcjonalne; szczegóły: docs/media-sources.md) ---
+  /** Sekret endpointu POST /api/media/import (nagłówek x-import-secret). Puste = endpoint wyłączony. */
+  MEDIA_IMPORT_SECRET: optionalSecret("MEDIA_IMPORT_SECRET"),
+  /** Klucz API Composio (composio.dev) — X, Facebook, LinkedIn, Serper News itd. */
+  COMPOSIO_API_KEY: z.string().optional(),
+  /** Twardy limit wywołań narzędzi Composio na jeden przebieg importu (domyślnie 8). */
+  COMPOSIO_MAX_REQUESTS_PER_RUN: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || v.trim() === "" || /^\d+$/.test(v.trim()), {
+      message: "COMPOSIO_MAX_REQUESTS_PER_RUN musi być liczbą całkowitą ≥ 0 (np. 8).",
+    }),
+  /** Token API Apify (apify.com) — aktory FB/IG/LinkedIn/TikTok. */
+  APIFY_TOKEN: z.string().optional(),
+  /** Wyłącznik importu mediów w harmonogramie ("off"). */
+  MEDIA_MONITORING: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || ["", "on", "off"].includes(v.trim().toLowerCase()), {
+      message: 'MEDIA_MONITORING może mieć wartość "on" albo "off".',
+    }),
+
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_TRANSCRIBE_MODEL: z.string().optional(),
 

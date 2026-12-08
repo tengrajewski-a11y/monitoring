@@ -1,0 +1,21 @@
+[
+ {
+  "url": "https://www.facebook.com/MZGOVPL/posts/123456789012345",
+  "postId": "123456789012345",
+  "postText": "Ministerstwo Zdrowia: nowe zasady refundacji od stycznia.",
+  "timestamp": 1796637600000,
+  "author": {
+   "id": "100000000000001",
+   "name": "Ministerstwo Zdrowia"
+  },
+  "reactionsCount": 25,
+  "reactions": {
+   "like": 20,
+   "love": 5
+  },
+  "commentsCount": 3,
+  "sharesCount": 2,
+  "isReshare": false,
+  "sharedPost": null
+ }
+]

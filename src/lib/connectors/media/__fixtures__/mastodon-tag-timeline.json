@@ -1,0 +1,148 @@
+[
+  {
+    "id": "117715208391006198",
+    "created_at": "2026-12-02T06:05:34.293Z",
+    "in_reply_to_id": null,
+    "in_reply_to_account_id": null,
+    "sensitive": false,
+    "spoiler_text": "",
+    "visibility": "public",
+    "language": "en",
+    "uri": "https://mastodon.social/ap/users/116916537670262666/statuses/117715208391006198",
+    "url": "https://mastodon.social/@cyprnews/117715208391006198",
+    "replies_count": 0,
+    "reblogs_count": 0,
+    "favourites_count": 0,
+    "quotes_count": 0,
+    "edited_at": null,
+    "content": "<p>Na <a href=\"https://www.cyprnews.pl/?p=10277\" target=\"_blank\" rel=\"nofollow noopener\" translate=\"no\"><span class=\"invisible\">https://www.</span><span class=\"\">cyprnews.pl/?p=10277</span><span class=\"invisible\"></span></a> przeczytasz o ryzyku niedoboru mocy w 2030 roku. Bloki o mocy 750 MW mają zostać wyłączone, zanim ruszy produkcja prądu z gazu. Posłowie pytają o zabezpieczenie dostaw. <a href=\"https://mastodon.social/tags/Cypr\" class=\"mention hashtag\" rel=\"tag\">#<span>Cypr</span></a> <a href=\"https://mastodon.social/tags/CyprNews\" class=\"mention hashtag\" rel=\"tag\">#<span>CyprNews</span></a> <a href=\"https://mastodon.social/tags/Energetyka\" class=\"mention hashtag\" rel=\"tag\">#<span>Energetyka</span></a> <a href=\"https://mastodon.social/tags/Pr%C4%85d\" class=\"mention hashtag\" rel=\"tag\">#<span>Prąd</span></a> <a href=\"https://mastodon.social/tags/Gaz\" class=\"mention hashtag\" rel=\"tag\">#<span>Gaz</span></a> <a href=\"https://mastodon.social/tags/LNG\" class=\"mention hashtag\" rel=\"tag\">#<span>LNG</span></a> <a href=\"https://mastodon.social/tags/Vasiliko\" class=\"mention hashtag\" rel=\"tag\">#<span>Vasiliko</span></a></p>",
+    "reblog": null,
+    "application": {
+      "name": "Publer",
+      "website": "https://publer.com"
+    },
+    "account": {
+      "id": "116916537670262666",
+      "username": "cyprnews",
+      "acct": "cyprnews",
+      "display_name": "cyprnews",
+      "url": "https://mastodon.social/@cyprnews",
+      "bot": false
+    },
+    "media_attachments": [],
+    "mentions": [],
+    "tags": [
+      {
+        "name": "Cypr",
+        "url": "https://mastodon.social/tags/Cypr"
+      },
+      {
+        "name": "cyprnews",
+        "url": "https://mastodon.social/tags/cyprnews"
+      },
+      {
+        "name": "energetyka",
+        "url": "https://mastodon.social/tags/energetyka"
+      },
+      {
+        "name": "prad",
+        "url": "https://mastodon.social/tags/prad"
+      },
+      {
+        "name": "gaz",
+        "url": "https://mastodon.social/tags/gaz"
+      },
+      {
+        "name": "lng",
+        "url": "https://mastodon.social/tags/lng"
+      },
+      {
+        "name": "vasiliko",
+        "url": "https://mastodon.social/tags/vasiliko"
+      }
+    ],
+    "emojis": [],
+    "tagged_collections": [],
+    "quote": null,
+    "card": null,
+    "poll": null,
+    "quote_approval": {
+      "automatic": [
+        "public"
+      ],
+      "manual": [],
+      "current_user": "denied"
+    }
+  },
+  {
+    "id": "117670949866427095",
+    "created_at": "2026-11-24T10:30:02.807Z",
+    "in_reply_to_id": null,
+    "in_reply_to_account_id": null,
+    "sensitive": false,
+    "spoiler_text": "",
+    "visibility": "public",
+    "language": "pl",
+    "uri": "https://mastodon.social/users/cnr_roxx/statuses/117670949866427095",
+    "url": "https://mastodon.social/@cnr_roxx/117670949866427095",
+    "replies_count": 0,
+    "reblogs_count": 0,
+    "favourites_count": 0,
+    "quotes_count": 0,
+    "edited_at": null,
+    "content": "<p>Polska tanich importowanych paliw już nie wróci. Ale może zasilać ją tani polski prąd</p><p><a href=\"https://oko.press/polska-tanich-importowanych-paliw-juz-nie-wroci-ale-moze-zasilac-ja-tani-polski-prad\" target=\"_blank\" rel=\"nofollow noopener\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">oko.press/polska-tanich-import</span><span class=\"invisible\">owanych-paliw-juz-nie-wroci-ale-moze-zasilac-ja-tani-polski-prad</span></a></p><p> <a href=\"https://mastodon.social/tags/OkoPress\" class=\"mention hashtag\" rel=\"tag\">#<span>OkoPress</span></a> <a href=\"https://mastodon.social/tags/analiza\" class=\"mention hashtag\" rel=\"tag\">#<span>analiza</span></a> <a href=\"https://mastodon.social/tags/klimat\" class=\"mention hashtag\" rel=\"tag\">#<span>klimat</span></a> <a href=\"https://mastodon.social/tags/energetyka\" class=\"mention hashtag\" rel=\"tag\">#<span>energetyka</span></a> <a href=\"https://mastodon.social/tags/Polska\" class=\"mention hashtag\" rel=\"tag\">#<span>Polska</span></a> <a href=\"https://mastodon.social/tags/OZE\" class=\"mention hashtag\" rel=\"tag\">#<span>OZE</span></a></p>",
+    "reblog": null,
+    "application": {
+      "name": "oko.press rss",
+      "website": null
+    },
+    "account": {
+      "id": "108531865291947916",
+      "username": "cnr_roxx",
+      "acct": "cnr_roxx",
+      "display_name": "oko.press.bot",
+      "url": "https://mastodon.social/@cnr_roxx",
+      "bot": true
+    },
+    "media_attachments": [],
+    "mentions": [],
+    "tags": [
+      {
+        "name": "okopress",
+        "url": "https://mastodon.social/tags/okopress"
+      },
+      {
+        "name": "analiza",
+        "url": "https://mastodon.social/tags/analiza"
+      },
+      {
+        "name": "klimat",
+        "url": "https://mastodon.social/tags/klimat"
+      },
+      {
+        "name": "energetyka",
+        "url": "https://mastodon.social/tags/energetyka"
+      },
+      {
+        "name": "polska",
+        "url": "https://mastodon.social/tags/polska"
+      },
+      {
+        "name": "OZE",
+        "url": "https://mastodon.social/tags/OZE"
+      }
+    ],
+    "emojis": [],
+    "tagged_collections": [],
+    "quote": null,
+    "card": null,
+    "poll": null,
+    "quote_approval": {
+      "automatic": [
+        "public"
+      ],
+      "manual": [],
+      "current_user": "denied"
+    }
+  }
+]
