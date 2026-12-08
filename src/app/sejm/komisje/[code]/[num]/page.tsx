@@ -1,12 +1,17 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { FileClock, Phone } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getCommitteeSittingRecord } from "@/lib/sejm/queries";
 import { parseCode, parsePositiveInt } from "@/lib/sejm/params";
 import { formatDayPL, formatTimePL } from "@/lib/sejm/format";
 import { htmlToText } from "@/lib/sejm/text";
+import { Card, ChannelIcon, EmptyState, PageHeader } from "@/components/ui";
+import { ExternalLink, Speaker, StatementItem, StatementList } from "@/components/sejm/StatementItem";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Zapis posiedzenia komisji" };
 
 export default async function CommitteeRecordPage({ params }: { params: Promise<{ code: string; num: string }> }) {
   const user = await requireUser();
@@ -17,75 +22,69 @@ export default async function CommitteeRecordPage({ params }: { params: Promise<
   const sitting = await getCommitteeSittingRecord(user, code, num);
   if (!sitting) notFound();
   const videoUrl = sitting.videoUrl ?? sitting.remoteUrl;
+  const when = `${formatDayPL(sitting.date)}${sitting.startTime ? `, ${formatTimePL(sitting.startTime)}` : ""}${
+    sitting.endTime ? `–${formatTimePL(sitting.endTime)}` : ""
+  }${sitting.room ? ` · ${sitting.room}` : ""}`;
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href={`/komisje/${sitting.committee.code}`} className="text-sm text-muted hover:text-foreground">
-        ← {sitting.committee.name}
-      </Link>
-      <div className="rounded-lg border border-border bg-surface p-5">
-        <p className="text-xs uppercase tracking-wide text-muted">Oficjalny zapis przebiegu posiedzenia komisji</p>
-        <h1 className="mt-2 text-xl font-semibold text-foreground">
-          {sitting.committee.name} — posiedzenie nr {sitting.number}
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          {formatDayPL(sitting.date)}
-          {sitting.startTime ? `, ${formatTimePL(sitting.startTime)}` : ""}
-          {sitting.endTime ? `–${formatTimePL(sitting.endTime)}` : ""}
-          {sitting.room ? ` · ${sitting.room}` : ""}
-        </p>
-        {sitting.agenda && <p className="mt-3 whitespace-pre-line text-sm text-muted">{htmlToText(sitting.agenda)}</p>}
-        <div className="mt-3 flex flex-wrap gap-4 text-sm">
-          {sitting.recordPdfUrl && (
-            <a href={sitting.recordPdfUrl} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
-              Zapis PDF ↗
-            </a>
+      <PageHeader
+        back={{ href: `/komisje/${sitting.committee.code}`, label: sitting.committee.name }}
+        eyebrow={
+          <span className="inline-flex items-center gap-2">
+            <ChannelIcon channel="KOMISJE" size="xs" /> Oficjalny zapis przebiegu posiedzenia
+          </span>
+        }
+        title={`${sitting.committee.name} — posiedzenie nr ${sitting.number}`}
+        description={when}
+      />
+
+      <Card>
+        {sitting.agenda && <p className="whitespace-pre-line text-sm leading-relaxed text-secondary">{htmlToText(sitting.agenda)}</p>}
+        <div className={`flex flex-wrap items-center gap-2 ${sitting.agenda ? "mt-4 border-t border-border pt-4" : ""}`}>
+          {sitting.recordPdfUrl && <ExternalLink href={sitting.recordPdfUrl}>Zapis PDF</ExternalLink>}
+          {sitting.recordUrl && <ExternalLink href={sitting.recordUrl}>Zapis HTML (API Sejmu)</ExternalLink>}
+          {videoUrl && <ExternalLink href={videoUrl}>Nagranie</ExternalLink>}
+          {sitting.committee.phone && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+              <Phone size={13} aria-hidden="true" />
+              Sekretariat: {sitting.committee.phone}
+            </span>
           )}
-          {sitting.recordUrl && (
-            <a href={sitting.recordUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
-              Zapis HTML (API Sejmu) ↗
-            </a>
-          )}
-          {videoUrl && (
-            <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
-              Nagranie ↗
-            </a>
-          )}
-          {sitting.committee.phone && <span className="text-muted">Sekretariat komisji: {sitting.committee.phone}</span>}
         </div>
-      </div>
+      </Card>
 
       {!sitting.recordFetchedAt && (
-        <p className="rounded-lg border border-dashed border-border p-6 text-sm text-muted">
-          Oficjalny zapis tego posiedzenia nie jest jeszcze opublikowany w API Sejmu (zwykle pojawia się po 2–4 tygodniach).
-          Do tego czasu można skorzystać z transkrypcji nagrania na stronie komisji.
-        </p>
+        <EmptyState
+          icon={<FileClock size={18} aria-hidden="true" />}
+          title="Zapis nie jest jeszcze opublikowany"
+          description="Oficjalny zapis zwykle pojawia się w API Sejmu po 2–4 tygodniach. Do tego czasu można skorzystać z transkrypcji nagrania na stronie komisji."
+        />
       )}
 
-      <ol className="flex flex-col gap-3">
-        {sitting.statements.map((s) => (
-          <li key={s.id} id={`w${s.num}`} className="rounded-lg border border-border bg-surface p-4">
-            <p className="text-sm font-medium text-foreground">
-              {s.num === 0 ? (
-                "Wstęp (skład, goście, porządek)"
-              ) : (
-                <>
-                  {s.speakerFunction ? `${s.speakerFunction} ` : ""}
-                  {s.mp ? (
-                    <Link href={`/ludzie/${s.mp.sejmId}`} className="hover:underline">
-                      {s.speakerName}
-                    </Link>
-                  ) : (
-                    s.speakerName
-                  )}
-                  {s.club ? ` (${s.club})` : ""}
-                </>
-              )}
-            </p>
-            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">{s.text}</p>
-          </li>
-        ))}
-      </ol>
+      {sitting.statements.length > 0 && (
+        <StatementList>
+          {sitting.statements.map((s) => (
+            <StatementItem
+              key={s.id}
+              id={s.id}
+              anchor={`w${s.num}`}
+              source="COMMITTEE"
+              showLink={false}
+              title={
+                s.num === 0 ? (
+                  "Wstęp (skład, goście, porządek)"
+                ) : (
+                  <Speaker name={s.speakerName} fn={s.speakerFunction} mpSejmId={s.mp?.sejmId} club={s.club} />
+                )
+              }
+              meta={`nr ${s.num}`}
+              body={s.text}
+              fullText
+            />
+          ))}
+        </StatementList>
+      )}
     </div>
   );
 }

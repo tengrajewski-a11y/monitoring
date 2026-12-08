@@ -25,7 +25,7 @@ export default async function DziedzinyPage() {
       {domains.length === 0 ? (
         <EmptyState title="Brak dziedzin" description="Nie masz jeszcze przypisanych dziedzin monitoringu." />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
           {domains.map((domain) => (
             <Card key={domain.id} as="article" className="flex flex-col">
               <div className="flex items-start justify-between gap-3">

@@ -11,7 +11,6 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { Constellation } from "@/components/dashboard/Constellation";
 import { Tagline } from "@/components/brand/Brand";
 import {
-  Badge,
   ChannelIcon,
   DomainChip,
   DomainDot,
@@ -186,24 +185,22 @@ export default async function DashboardPage() {
         description="Aktywność w obszarach polityk publicznych"
         action={<SectionLink href="/dziedziny">Wszystkie dziedziny</SectionLink>}
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
           {o.domains.map((d) => (
             <LinkCard key={d.id} href={`/monitoring?dziedzina=${d.slug}`} className="flex flex-col">
-              <div className="flex items-center gap-2">
-                <DomainDot color={d.color} className="h-2.5 w-2.5" />
-                <h3 className="truncate text-sm font-semibold text-foreground">{d.name}</h3>
+              <div className="flex items-start gap-2">
+                <DomainDot color={d.color} className="mt-1.5 h-2.5 w-2.5" />
+                <h3 className="line-clamp-2 min-h-[2.75em] text-sm font-semibold leading-snug text-foreground">{d.name}</h3>
               </div>
-              <div className="mt-3 flex items-baseline gap-2">
+              <div className="mt-2 flex items-baseline gap-2">
                 <span className="tnum text-2xl font-semibold tracking-[-0.02em] text-foreground">
                   {nf.format(d.total)}
                 </span>
                 <span className="text-xs text-muted">{pluralizePL(d.total, "pozycja", "pozycje", "pozycji")}</span>
-                {d.newWeek > 0 && (
-                  <Badge tone="accent" className="ml-auto">
-                    +{nf.format(d.newWeek)} w tyg.
-                  </Badge>
-                )}
               </div>
+              <p className={`tnum mt-0.5 text-xs font-medium ${d.newWeek > 0 ? "text-accent-text" : "text-muted"}`}>
+                {d.newWeek > 0 ? `+${nf.format(d.newWeek)} w tym tygodniu` : "bez zmian w tym tygodniu"}
+              </p>
               {d.latest.length > 0 && (
                 <ul className="mt-3 flex flex-col gap-1.5 border-t border-border pt-3">
                   {d.latest.map((it) => (

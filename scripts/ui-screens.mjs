@@ -69,14 +69,25 @@ async function discover(context) {
   const item = await page.locator('a[href^="/monitoring/"]').first().getAttribute("href").catch(() => null);
   await page.goto(`${BASE}/komisje`);
   const committee = await page.locator('a[href^="/komisje/"]').first().getAttribute("href").catch(() => null);
+  await page.goto(`${BASE}/sejm`);
+  const first = async (sel) => page.locator(sel).first().getAttribute("href", { timeout: 3000 }).catch(() => null);
+  const sejmDay = await first('a[href^="/sejm/"][href*="-"]:not([href*="szukaj"])');
+  const record = await first('a[href^="/sejm/komisje/"]');
+  let statement = null;
+  if (sejmDay) {
+    await page.goto(`${BASE}${sejmDay}`);
+    statement = await first('a[href^="/sejm/wypowiedz/"]');
+  }
+  await page.goto(`${BASE}/ludzie`);
+  const mp = await first('a[href^="/ludzie/"]');
   await page.close();
-  return { item, committee };
+  return { item, committee, sejmDay, record, statement, mp };
 }
 
 const authed = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await login(authed);
 const state = await authed.storageState();
-const { item, committee } = await discover(authed);
+const { item, committee, sejmDay, record, statement, mp } = await discover(authed);
 await authed.close();
 
 const PAGES = [
@@ -94,7 +105,13 @@ const PAGES = [
   ["admin-dziedziny", "/panel-admina/dziedziny"],
   ["sejm", "/sejm"],
   ["sejm-szukaj", "/sejm/szukaj?q=elektrownia%20j%C4%85drowa"],
+  ...(sejmDay ? [["sejm-dzien", sejmDay]] : []),
+  ...(record ? [["sejm-zapis-komisji", record]] : []),
+  ...(statement ? [["sejm-wypowiedz", statement]] : []),
   ["ludzie", "/ludzie"],
+  ["ludzie-komisje", "/ludzie?widok=komisje&komisja=ESK#sklad"],
+  ["ludzie-kluby", "/ludzie?widok=kluby"],
+  ...(mp ? [["posel", mp]] : []),
   ["szukaj", "/szukaj?q=ceny%20energii%20dla%20firm"],
   ["social", "/media?typ=SOCIAL"],
   ["admin-frazy", "/panel-admina/frazy"],

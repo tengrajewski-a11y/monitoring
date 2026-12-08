@@ -22,7 +22,7 @@ export function Sparkline({
   unit?: string;
 }) {
   if (values.length < 2) return null;
-  const pad = 4;
+  const pad = 5;
   const max = Math.max(...values, 1);
   const step = (width - pad * 2) / (values.length - 1);
   const pts = values.map((v, i) => [pad + i * step, height - pad - (v / max) * (height - pad * 2)] as const);
@@ -35,7 +35,7 @@ export function Sparkline({
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
-      className={clsx("overflow-visible", className)}
+      className={clsx("shrink-0", className)}
       role="img"
       aria-label={summary}
     >
@@ -49,11 +49,16 @@ export function Sparkline({
         strokeLinejoin="round"
       />
       <circle cx={lx} cy={ly} r="3.25" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
-      {pts.map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r={Math.max(step / 2, 4)} fill="transparent">
-          <title>{`${labels?.[i] ?? `#${i + 1}`}: ${values[i]}${unit}`}</title>
-        </circle>
-      ))}
+      {/* Strefy hover (w granicach SVG — nic nie wystaje poza kafel). */}
+      {pts.map(([x], i) => {
+        const x0 = Math.max(0, x - step / 2);
+        const x1 = Math.min(width, x + step / 2);
+        return (
+          <rect key={i} x={x0} y={0} width={x1 - x0} height={height} fill="transparent">
+            <title>{`${labels?.[i] ?? `#${i + 1}`}: ${values[i]}${unit}`}</title>
+          </rect>
+        );
+      })}
     </svg>
   );
 }
@@ -84,7 +89,7 @@ export function StatTile({
         <p className="text-[0.8125rem] font-medium text-muted">{label}</p>
         {icon && <span className="text-subtle">{icon}</span>}
       </div>
-      <div className="mt-2 flex items-end justify-between gap-3">
+      <div className="mt-2 flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <p className="tnum text-[1.75rem] font-semibold leading-none tracking-[-0.02em] text-foreground">
           {value}
         </p>

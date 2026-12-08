@@ -91,7 +91,7 @@ const GLYPH = { xs: 12, sm: 14, md: 16, lg: 20 };
 
 export function ChannelIcon({ channel, variant = "tile", size = "sm", className, label }: Props) {
   const ch = CHANNELS[channel as ChannelId] ?? channelForSource(channel);
-  const id = (ch?.id ?? "MEDIA") as ChannelId;
+  const id = (ch?.id ?? "UNKNOWN") as ChannelId;
   const style = { "--c": ch?.color ?? "var(--subtle)" } as CSSProperties;
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true as const };
   return (

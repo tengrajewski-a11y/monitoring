@@ -17,3 +17,4 @@ export { Sparkline, StatTile, SegmentBar } from "./Stat";
 export { LinkTabs, Segmented } from "./Tabs";
 export { List, ListRow, Table, Th, Td, Tr } from "./List";
 export { ToastProvider, useToast } from "./Toast";
+export { Pagination, ParamTabs, hrefWith } from "./Pagination";

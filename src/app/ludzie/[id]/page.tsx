@@ -1,11 +1,16 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ArrowUpRight, Mail, MessageSquareQuote, Phone, Search } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { parsePositiveInt } from "@/lib/sejm/params";
 import { getMpProfile } from "@/lib/sejm/queries";
 import { formatDayPL, isoDay, SOURCE_LABEL_PL } from "@/lib/sejm/format";
+import { Badge, Card, ChannelIcon, EmptyState, MetaList, PageHeader, Section, buttonClasses } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Poseł" };
 
 export default async function MpPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -15,110 +20,145 @@ export default async function MpPage({ params }: { params: Promise<{ id: string 
   if (!profile) notFound();
   const { mp, club, statements } = profile;
 
+  const meta = [
+    { label: "Klub", value: club?.name ?? mp.club ?? "—" },
+    {
+      label: "Okręg wyborczy",
+      value: `${mp.districtNum ? `nr ${mp.districtNum} — ${mp.districtName ?? ""}` : "—"}${mp.voivodeship ? ` (woj. ${mp.voivodeship})` : ""}`,
+    },
+    { label: "Zawód", value: mp.profession ?? "—" },
+    { label: "Głosy w wyborach", value: mp.numberOfVotes ? mp.numberOfVotes.toLocaleString("pl-PL") : "—" },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/ludzie#poslowie" className="text-sm text-muted hover:text-foreground">
-        ← Posłowie
-      </Link>
+      <PageHeader
+        back={{ href: "/ludzie", label: "Posłowie" }}
+        eyebrow={`Poseł na Sejm RP · ${mp.term}. kadencja`}
+        title={mp.firstLastName}
+        description={!mp.active ? `Mandat wygasł${mp.inactiveCause ? ` (${mp.inactiveCause})` : ""}.` : undefined}
+        actions={
+          <>
+            {mp.email && (
+              <a href={`mailto:${mp.email}`} className={buttonClasses({ variant: "primary" })}>
+                <Mail size={16} aria-hidden="true" />
+                Napisz e-mail
+              </a>
+            )}
+            <Link href={`/sejm/szukaj?posel=${mp.sejmId}&sort=data`} className={buttonClasses({ variant: "secondary" })}>
+              <Search size={16} aria-hidden="true" />
+              Wypowiedzi
+            </Link>
+          </>
+        }
+      />
 
-      <div className="rounded-lg border border-border bg-surface p-5 sm:p-8">
-        <p className="text-xs uppercase tracking-wide text-muted">Poseł na Sejm RP, {mp.term}. kadencja</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">{mp.firstLastName}</h1>
-        {!mp.active && (
-          <p className="mt-1 text-sm text-muted">Mandat wygasł{mp.inactiveCause ? ` (${mp.inactiveCause})` : ""}</p>
-        )}
-        <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-border pt-6 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">Klub</dt>
-            <dd className="mt-1 text-sm text-foreground">{club?.name ?? mp.club ?? "—"}</dd>
-            {club?.email && <dd className="text-xs text-muted">Klub: {club.email}</dd>}
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">Okręg wyborczy</dt>
-            <dd className="mt-1 text-sm text-foreground">
-              {mp.districtNum ? `nr ${mp.districtNum} — ${mp.districtName ?? ""}` : "—"}
-              {mp.voivodeship ? ` (woj. ${mp.voivodeship})` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">E-mail (oficjalny)</dt>
-            <dd className="mt-1 text-sm text-foreground">{mp.email ? <a href={`mailto:${mp.email}`}>{mp.email}</a> : "—"}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">Zawód / głosy</dt>
-            <dd className="mt-1 text-sm text-foreground">
-              {mp.profession ?? "—"}
-              {mp.numberOfVotes ? ` · ${mp.numberOfVotes.toLocaleString("pl-PL")} głosów` : ""}
-            </dd>
-          </div>
-          {mp.photoUrl && (
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-muted">Zdjęcie</dt>
-              <dd className="mt-1 text-sm">
-                <a href={mp.photoUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                  Zdjęcie (API Sejmu) ↗
-                </a>
-              </dd>
-            </div>
+      <Card>
+        <MetaList items={meta} className="lg:grid-cols-4" />
+        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-border pt-4 text-[0.8125rem]">
+          {mp.email && (
+            <a href={`mailto:${mp.email}`} className="inline-flex min-w-0 items-center gap-1.5 text-accent-text hover:underline">
+              <Mail size={14} aria-hidden="true" className="shrink-0" />
+              <span className="truncate">{mp.email}</span>
+            </a>
           )}
-        </dl>
-      </div>
-
-      <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-foreground">Komisje</h2>
-        <ul className="flex flex-col gap-1 text-sm">
-          {mp.committees.map((c) => (
-            <li key={c.committee.code}>
-              <Link href={`/komisje/${c.committee.code}`} className="text-foreground hover:underline">
-                {c.committee.name}
-              </Link>{" "}
-              <span className="text-muted">
-                — {c.function ?? "członek"}
-                {c.committee.phone ? ` · tel. sekretariatu ${c.committee.phone}` : ""}
-              </span>
-            </li>
-          ))}
-          {mp.committees.length === 0 && <li className="text-muted">Brak członkostwa w komisjach (wg API Sejmu).</li>}
-        </ul>
-      </section>
-
-      <section>
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-foreground">
-            Ostatnie wypowiedzi ({mp._count.statements} w bazie)
-          </h2>
-          <Link href={`/sejm/szukaj?posel=${mp.sejmId}&sort=data`} className="text-xs font-medium hover:underline">
-            Szukaj w wypowiedziach posła →
-          </Link>
+          {club?.email && (
+            <a href={`mailto:${club.email}`} className="inline-flex min-w-0 items-center gap-1.5 text-secondary hover:underline">
+              <Mail size={14} aria-hidden="true" className="shrink-0" />
+              <span className="truncate">Klub: {club.email}</span>
+            </a>
+          )}
+          {mp.photoUrl && (
+            <a
+              href={mp.photoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-secondary hover:underline"
+            >
+              Zdjęcie (API Sejmu)
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </a>
+          )}
         </div>
-        <ol className="flex flex-col gap-2">
-          {statements.map((s) => (
-            <li key={s.id} className="rounded-lg border border-border bg-surface p-4">
-              <p className="text-xs text-muted">
-                {formatDayPL(s.date)} · {SOURCE_LABEL_PL[s.source]}:{" "}
-                {s.source === "PLENARY" ? (
-                  <Link href={`/sejm/${s.sittingNumber}/${isoDay(s.date)}`} className="hover:underline">
-                    {s.sittingNumber}. posiedzenie Sejmu
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <Section title="Komisje" description={`${mp.committees.length} członkostw`}>
+          {mp.committees.length === 0 ? (
+            <EmptyState compact title="Brak członkostwa" description="Poseł nie zasiada w komisjach (wg API Sejmu)." />
+          ) : (
+            <ul className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
+              {mp.committees.map((c) => (
+                <li key={c.committee.code} className="border-b border-border px-4 py-3 last:border-0">
+                  <Link href={`/komisje/${c.committee.code}`} className="rounded-sm text-sm font-medium text-foreground hover:underline">
+                    {c.committee.name}
                   </Link>
-                ) : (
-                  <Link href={`/komisje/${s.committeeCode}`} className="hover:underline">
-                    {s.committeeName}
-                  </Link>
-                )}
-              </p>
-              {s.agendaItem && <p className="mt-1 text-xs text-muted">{s.agendaItem.slice(0, 250)}</p>}
-              <p className="mt-2 text-sm text-muted">
-                {(s.excerpt ?? "").replace(/\s+/g, " ")}
-                {s.textLength > (s.excerpt?.length ?? 0) ? " …" : ""}
-              </p>
-              <Link href={`/sejm/wypowiedz/${s.id}`} className="mt-2 inline-block text-xs font-medium hover:underline">
-                Cała wypowiedź
-              </Link>
-            </li>
-          ))}
-          {statements.length === 0 && <li className="text-sm text-muted">Brak wypowiedzi w pobranym okresie.</li>}
-        </ol>
-      </section>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                    <span>{c.function ?? "członek"}</span>
+                    {c.committee.phone && (
+                      <span className="inline-flex items-center gap-1">
+                        <Phone size={12} aria-hidden="true" />
+                        {c.committee.phone}
+                      </span>
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section
+          title="Ostatnie wypowiedzi"
+          description={`${mp._count.statements.toLocaleString("pl-PL")} w bazie`}
+          action={
+            <Link href={`/sejm/szukaj?posel=${mp.sejmId}&sort=data`} className="rounded-sm text-[0.8125rem] font-medium text-accent-text hover:underline">
+              Szukaj w wypowiedziach →
+            </Link>
+          }
+        >
+          {statements.length === 0 ? (
+            <EmptyState
+              compact
+              icon={<MessageSquareQuote size={18} aria-hidden="true" />}
+              title="Brak wypowiedzi"
+              description="W pobranym okresie nie zarejestrowano wypowiedzi tego posła."
+            />
+          ) : (
+            <ol className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
+              {statements.map((s) => (
+                <li key={s.id} className="flex gap-3 border-b border-border px-4 py-3.5 last:border-0 sm:px-5">
+                  <ChannelIcon channel={s.source === "PLENARY" ? "POSIEDZENIA" : "KOMISJE"} size="md" className="mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                      <span className="tnum">{formatDayPL(s.date)}</span>
+                      <span aria-hidden="true">·</span>
+                      {s.source === "PLENARY" ? (
+                        <Link href={`/sejm/${s.sittingNumber}/${isoDay(s.date)}`} className="rounded-sm font-medium text-secondary hover:underline">
+                          {s.sittingNumber}. posiedzenie Sejmu
+                        </Link>
+                      ) : (
+                        <Link href={`/komisje/${s.committeeCode}`} className="rounded-sm font-medium text-secondary hover:underline">
+                          {s.committeeName ?? SOURCE_LABEL_PL[s.source]}
+                        </Link>
+                      )}
+                    </p>
+                    {s.agendaItem && <p className="mt-1 line-clamp-2 text-xs text-muted">{s.agendaItem.slice(0, 250)}</p>}
+                    <p className="mt-1.5 text-sm leading-relaxed text-secondary">
+                      {(s.excerpt ?? "").replace(/\s+/g, " ")}
+                      {s.textLength > (s.excerpt?.length ?? 0) ? " …" : ""}
+                    </p>
+                    <Link href={`/sejm/wypowiedz/${s.id}`} className="mt-1.5 inline-block rounded-sm text-xs font-medium text-accent-text hover:underline">
+                      Cała wypowiedź
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+          {!mp.active && <Badge className="w-fit border-dashed">mandat wygasł</Badge>}
+        </Section>
+      </div>
     </div>
   );
 }
