@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { updateDomain, toggleDomainActive } from "./actions";
+import { Card, DomainDot, Field, Input, Textarea, buttonClasses } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -17,77 +18,61 @@ export default async function DziedzinyAdminPage() {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">
         Słowa kluczowe (klasyfikacja dokumentów) edytuje się w kodzie —{" "}
-        <code className="rounded bg-black/[.04] px-1 py-0.5 text-xs">
-          src/lib/domains.ts
-        </code>
-        . Poniżej zmienisz nazwę, opis, kolor i widoczność dziedziny.
+        <code className="rounded bg-sunken px-1 py-0.5 font-mono text-xs text-secondary">src/lib/domains.ts</code>.
+        Poniżej zmienisz nazwę, opis, kolor i widoczność dziedziny.
       </p>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {domains.map((domain) => (
-          <div key={domain.id} className="rounded-lg border border-border bg-surface p-5">
+          <Card key={domain.id} as="article">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs text-muted">
-                {domain._count.items} pozycji · {domain.active ? "widoczna" : "ukryta"}
+              <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
+                <DomainDot color={domain.color} className="h-2.5 w-2.5" />
+                <span className="truncate">{domain.name}</span>
               </span>
               <form action={toggleDomainActive}>
                 <input type="hidden" name="id" value={domain.id} />
                 <button
                   type="submit"
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                  title={domain.active ? "Kliknij, aby ukryć" : "Kliknij, aby pokazać"}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors ${
                     domain.active
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : "border-zinc-200 bg-zinc-100 text-zinc-600"
+                      ? "border-success/25 bg-success-soft text-success hover:border-success/50"
+                      : "border-border bg-sunken text-muted hover:border-border-strong"
                   }`}
                 >
+                  <span className={`h-1.5 w-1.5 rounded-full ${domain.active ? "bg-success" : "bg-subtle"}`} aria-hidden="true" />
                   {domain.active ? "Widoczna" : "Ukryta"}
+                  <span className="sr-only">{domain.active ? " — ukryj dziedzinę" : " — pokaż dziedzinę"}</span>
                 </button>
               </form>
             </div>
+            <p className="mt-1 text-xs text-muted">{domain._count.items} pozycji</p>
 
-            <form action={updateDomain} className="mt-3 flex flex-col gap-3">
+            <form action={updateDomain} className="mt-4 flex flex-col gap-3">
               <input type="hidden" name="id" value={domain.id} />
-              <div>
-                <label className="text-xs font-medium uppercase tracking-wide text-muted">
-                  Nazwa
-                </label>
-                <input
-                  name="name"
-                  defaultValue={domain.name}
-                  required
-                  className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium uppercase tracking-wide text-muted">
-                  Opis
-                </label>
-                <textarea
-                  name="description"
-                  defaultValue={domain.description ?? ""}
-                  rows={2}
-                  className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="text-xs font-medium uppercase tracking-wide text-muted">
-                  Kolor
-                </label>
-                <input
-                  name="color"
-                  type="color"
-                  defaultValue={domain.color}
-                  className="h-8 w-12 rounded border border-border bg-background"
-                />
-                <button
-                  type="submit"
-                  className="ml-auto rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted hover:border-foreground/40 hover:text-foreground"
-                >
+              <Field label="Nazwa" htmlFor={`name-${domain.id}`}>
+                <Input id={`name-${domain.id}`} name="name" defaultValue={domain.name} required />
+              </Field>
+              <Field label="Opis" htmlFor={`desc-${domain.id}`}>
+                <Textarea id={`desc-${domain.id}`} name="description" defaultValue={domain.description ?? ""} rows={2} />
+              </Field>
+              <div className="flex items-end gap-3">
+                <Field label="Kolor" htmlFor={`color-${domain.id}`}>
+                  <input
+                    id={`color-${domain.id}`}
+                    name="color"
+                    type="color"
+                    defaultValue={domain.color}
+                    className="h-10 w-14 cursor-pointer rounded-md border border-border-strong/80 bg-surface p-1"
+                  />
+                </Field>
+                <button type="submit" className={buttonClasses({ variant: "secondary", className: "ml-auto" })}>
                   Zapisz
                 </button>
               </div>
             </form>
-          </div>
+          </Card>
         ))}
       </div>
     </div>

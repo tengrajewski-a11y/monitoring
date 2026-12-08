@@ -1,8 +1,14 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { ArrowRight } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getDomainsOverview } from "@/lib/queries";
+import { pluralizePL } from "@/lib/labels";
+import { Card, DomainDot, EmptyState, PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Dziedziny" };
 
 export default async function DziedzinyPage() {
   const user = await requireUser();
@@ -10,61 +16,59 @@ export default async function DziedzinyPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted">
-          Konfiguracja
-        </p>
-        <h1 className="mt-2 font-brand text-2xl text-foreground sm:text-3xl">
-          Dziedziny monitoringu
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          Dokumenty pobrane z Sejmu RP, RCL i EUR-Lex są automatycznie
-          klasyfikowane do poniższych dziedzin na podstawie słów kluczowych.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Przegląd"
+        title="Dziedziny monitoringu"
+        description="Dokumenty z Sejmu RP, RCL i EUR-Lex są automatycznie klasyfikowane do dziedzin na podstawie słów kluczowych."
+      />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {domains.map((domain) => (
-          <div key={domain.id} className="rounded-lg border border-border bg-surface p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ background: domain.color }}
-                />
-                <h2 className="text-base font-semibold text-foreground">
-                  {domain.name}
-                </h2>
+      {domains.length === 0 ? (
+        <EmptyState title="Brak dziedzin" description="Nie masz jeszcze przypisanych dziedzin monitoringu." />
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {domains.map((domain) => (
+            <Card key={domain.id} as="article" className="flex flex-col">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <DomainDot color={domain.color} className="h-3 w-3" />
+                  <h2 className="text-base font-semibold text-foreground">{domain.name}</h2>
+                </div>
+                <p className="shrink-0 text-right">
+                  <span className="tnum block text-2xl font-semibold leading-none tracking-[-0.02em] text-foreground">
+                    {domain._count.items}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {pluralizePL(domain._count.items, "pozycja", "pozycje", "pozycji")}
+                  </span>
+                </p>
               </div>
-              <span className="shrink-0 text-lg font-semibold text-foreground">
-                {domain._count.items}
-              </span>
-            </div>
-            <p className="mt-2 text-sm text-muted">{domain.description}</p>
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {domain.keywords.slice(0, 10).map((k) => (
-                <span
-                  key={k.id}
-                  className="rounded bg-black/[.04] px-1.5 py-0.5 text-[0.7rem] text-muted"
-                >
-                  {k.term}
-                </span>
-              ))}
-              {domain.keywords.length > 10 && (
-                <span className="text-[0.7rem] text-muted">
-                  +{domain.keywords.length - 10} więcej
-                </span>
+              {domain.description && (
+                <p className="mt-2 text-sm leading-relaxed text-muted">{domain.description}</p>
               )}
-            </div>
-            <Link
-              href={`/monitoring?dziedzina=${domain.slug}`}
-              className="mt-4 inline-block text-sm font-medium text-foreground hover:underline"
-            >
-              Zobacz monitorowane pozycje →
-            </Link>
-          </div>
-        ))}
-      </div>
+              <div className="mt-4">
+                <p className="text-xs font-medium text-secondary">Słowa kluczowe</p>
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {domain.keywords.slice(0, 12).map((k) => (
+                    <li key={k.id} className="rounded-md bg-sunken px-2 py-0.5 text-xs text-secondary">
+                      {k.term}
+                    </li>
+                  ))}
+                  {domain.keywords.length > 12 && (
+                    <li className="px-1 py-0.5 text-xs text-muted">+{domain.keywords.length - 12} więcej</li>
+                  )}
+                </ul>
+              </div>
+              <Link
+                href={`/monitoring?dziedzina=${domain.slug}`}
+                className="group mt-auto inline-flex w-fit items-center gap-1 rounded-md pt-4 text-sm font-medium text-accent-text"
+              >
+                Zobacz monitorowane pozycje
+                <ArrowRight size={15} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

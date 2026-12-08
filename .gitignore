@@ -49,3 +49,8 @@ next-env.d.ts
 
 # transformers.js model cache (search embeddings)
 /.cache/
+# brand render temp
+/scripts/brand/og.rendered.html
+
+# QA screenshots (scripts/ui-screens.mjs)
+/screenshots/

@@ -1,41 +1,300 @@
 @import "tailwindcss";
 
+/*
+ * Omnitoring — tokeny systemu projektowego.
+ * Opis: docs/design/omnitoring-design.md
+ *
+ * Motyw: atrybut data-theme na <html> (ustawiany skryptem w <head> z
+ * localStorage / prefers-color-scheme). Bez JS działa fallback z media query.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #fafaf9;
+  color-scheme: light;
+  --background: #f7f8fb;
   --surface: #ffffff;
-  --foreground: #16130f;
-  --muted: #6b6660;
-  --border: #e7e3dc;
-  --accent: #16130f;
+  --sunken: #f1f3f7;
+  --raised: #ffffff;
+  --foreground: #0e1120;
+  --secondary: #3a4052;
+  --muted: #5d6478;
+  --subtle: #868da0;
+  --border: #e3e6ee;
+  --border-strong: #c5cad6;
+
+  --accent: #4f46e5;
+  --accent-strong: #4338ca;
+  --accent-text: #4338ca;
+  --accent-soft: #eef0ff;
+  --accent-contrast: #ffffff;
+
+  --success: #15803d;
+  --success-soft: #eaf7ef;
+  --warning: #b45309;
+  --warning-soft: #fff6e5;
+  --danger: #b91c1c;
+  --danger-soft: #fdecec;
+
+  --shadow-color: 222 40% 20%;
+  --glow: rgb(79 70 229 / 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #0a0c14;
+    --surface: #121522;
+    --sunken: #0e1019;
+    --raised: #1a1e2e;
+    --foreground: #e9ebf3;
+    --secondary: #c2c7d6;
+    --muted: #959cb0;
+    --subtle: #6b7287;
+    --border: #232839;
+    --border-strong: #353c55;
+    --accent: #6560f0;
+    --accent-strong: #5550e6;
+    --accent-text: #a5a3ff;
+    --accent-soft: #1d1f3d;
+    --accent-contrast: #ffffff;
+    --success: #4ade80;
+    --success-soft: #12261b;
+    --warning: #fbbf24;
+    --warning-soft: #2a2110;
+    --danger: #f87171;
+    --danger-soft: #2c1517;
+    --shadow-color: 230 50% 2%;
+    --glow: rgb(122 118 255 / 0.12);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0a0c14;
+  --surface: #121522;
+  --sunken: #0e1019;
+  --raised: #1a1e2e;
+  --foreground: #e9ebf3;
+  --secondary: #c2c7d6;
+  --muted: #959cb0;
+  --subtle: #6b7287;
+  --border: #232839;
+  --border-strong: #353c55;
+  --accent: #6560f0;
+  --accent-strong: #5550e6;
+  --accent-text: #a5a3ff;
+  --accent-soft: #1d1f3d;
+  --accent-contrast: #ffffff;
+  --success: #4ade80;
+  --success-soft: #12261b;
+  --warning: #fbbf24;
+  --warning-soft: #2a2110;
+  --danger: #f87171;
+  --danger-soft: #2c1517;
+  --shadow-color: 230 50% 2%;
+  --glow: rgb(122 118 255 / 0.12);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-raised: var(--raised);
   --color-foreground: var(--foreground);
+  --color-secondary: var(--secondary);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-accent: var(--accent);
-  --font-serif: Georgia, "Iowan Old Style", "Times New Roman", Times, serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, "Times New Roman", serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-xs: 0 1px 2px hsl(var(--shadow-color) / 0.04);
+  --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 2px 8px -2px hsl(var(--shadow-color) / 0.08);
+  --shadow-lg: 0 4px 12px -2px hsl(var(--shadow-color) / 0.1), 0 16px 40px -8px hsl(var(--shadow-color) / 0.18);
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-sheet-in: sheet-in 200ms var(--ease-out-soft);
+  --animate-fade-in: fade-in 160ms var(--ease-out-soft);
+  --animate-toast-in: toast-in 220ms var(--ease-out-soft);
+
+  @keyframes sheet-in {
+    from { transform: translateY(16px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes toast-in {
+    from { transform: translateY(8px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  /* Przyciski/linki z własnym kształtem — pierścień dopasowany do promienia. */
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    border-radius: inherit;
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline-offset: 0;
+  }
+  summary {
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
 }
 
 .font-brand {
   font-family: var(--font-serif);
+  font-optical-sizing: auto;
 }
 
-/* Pasek przewijania - subtelny, spójny z minimalistycznym stylem */
-::-webkit-scrollbar {
-  height: 8px;
-  width: 8px;
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
-::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 999px;
+
+/* Logo Trinity Trust (białe tło w pliku) — wtopione w tło w obu motywach. */
+.tt-logo {
+  mix-blend-mode: multiply;
+}
+[data-theme="dark"] .tt-logo {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .tt-logo {
+    filter: invert(1) hue-rotate(180deg);
+    mix-blend-mode: screen;
+  }
+}
+
+/* Kanały: kolor w zmiennej --c (ustawianej inline). */
+.ch-tile {
+  background: color-mix(in srgb, var(--c) 11%, var(--surface));
+  color: var(--c);
+}
+.ch-ink {
+  color: var(--c);
+}
+.ch-dot {
+  background: var(--c);
+}
+[data-theme="dark"] .ch-tile {
+  background: color-mix(in srgb, var(--c) 24%, var(--surface));
+  color: color-mix(in srgb, var(--c) 45%, #ffffff);
+}
+[data-theme="dark"] .ch-ink {
+  color: color-mix(in srgb, var(--c) 50%, #ffffff);
+}
+[data-theme="dark"] .ch-dot {
+  background: color-mix(in srgb, var(--c) 70%, #ffffff);
+}
+/* Dziedziny: kolor z bazy w --d; tekst zawsze w tokenie tekstu. */
+.dm-chip {
+  background: color-mix(in srgb, var(--d) 9%, transparent);
+  border-color: color-mix(in srgb, var(--d) 28%, transparent);
+}
+[data-theme="dark"] .dm-chip {
+  background: color-mix(in srgb, var(--d) 18%, transparent);
+  border-color: color-mix(in srgb, var(--d) 45%, transparent);
+}
+.dm-dot {
+  background: var(--d);
+}
+[data-theme="dark"] .dm-dot {
+  background: color-mix(in srgb, var(--d) 65%, #ffffff);
+}
+
+/* Konstelacja kanałów — subtelny ruch, wyłączany przy prefers-reduced-motion. */
+@keyframes omni-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.08; transform: scale(1.9); }
+}
+@keyframes omni-flow {
+  to { stroke-dashoffset: -28; }
+}
+@keyframes omni-core {
+  0%, 100% { opacity: 0.16; transform: scale(1); }
+  50% { opacity: 0.05; transform: scale(1.35); }
+}
+.omni-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: omni-pulse 7s ease-in-out infinite;
+}
+.omni-flow {
+  animation: omni-flow 2.8s linear infinite;
+}
+.omni-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: omni-core 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Paski przewijania — subtelne */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Bezpieczny obszar dolnego paska na telefonach z „notchem”. */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }

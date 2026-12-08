@@ -1,0 +1,140 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
+import clsx from "clsx";
+
+/**
+ * Sparkline — ręczne SVG (bez bibliotek). Linia w odcieniu wyciszonym,
+ * ostatni punkt w akcencie, hover na każdym punkcie pokazuje wartość (<title>).
+ */
+export function Sparkline({
+  values,
+  labels,
+  width = 120,
+  height = 36,
+  className,
+  unit = "",
+}: {
+  values: number[];
+  labels?: string[];
+  width?: number;
+  height?: number;
+  className?: string;
+  unit?: string;
+}) {
+  if (values.length < 2) return null;
+  const pad = 4;
+  const max = Math.max(...values, 1);
+  const step = (width - pad * 2) / (values.length - 1);
+  const pts = values.map((v, i) => [pad + i * step, height - pad - (v / max) * (height - pad * 2)] as const);
+  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+  const area = `${line}L${pts[pts.length - 1][0].toFixed(1)} ${height - pad}L${pad} ${height - pad}Z`;
+  const [lx, ly] = pts[pts.length - 1];
+  const summary = `Trend: ${values.join(", ")}${unit}`;
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className={clsx("overflow-visible", className)}
+      role="img"
+      aria-label={summary}
+    >
+      <path d={area} fill="var(--accent)" opacity="0.07" />
+      <path
+        d={line}
+        fill="none"
+        stroke="var(--subtle)"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx={lx} cy={ly} r="3.25" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
+      {pts.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r={Math.max(step / 2, 4)} fill="transparent">
+          <title>{`${labels?.[i] ?? `#${i + 1}`}: ${values[i]}${unit}`}</title>
+        </circle>
+      ))}
+    </svg>
+  );
+}
+
+/** Kafel KPI: etykieta, wartość, podpis/zmiana, sparkline. */
+export function StatTile({
+  label,
+  value,
+  hint,
+  icon,
+  trend,
+  trendLabels,
+  href,
+  className,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  icon?: ReactNode;
+  trend?: number[];
+  trendLabels?: string[];
+  href?: string;
+  className?: string;
+}) {
+  const body = (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[0.8125rem] font-medium text-muted">{label}</p>
+        {icon && <span className="text-subtle">{icon}</span>}
+      </div>
+      <div className="mt-2 flex items-end justify-between gap-3">
+        <p className="tnum text-[1.75rem] font-semibold leading-none tracking-[-0.02em] text-foreground">
+          {value}
+        </p>
+        {trend && <Sparkline values={trend} labels={trendLabels} width={96} height={32} />}
+      </div>
+      {hint && <p className="mt-2 text-xs text-muted">{hint}</p>}
+    </>
+  );
+  const classes = clsx(
+    "block rounded-lg border border-border bg-surface p-4 shadow-xs",
+    href && "transition-[border-color,box-shadow] duration-150 hover:border-border-strong hover:shadow-sm",
+    className,
+  );
+  return href ? (
+    <Link href={href} className={classes}>
+      {body}
+    </Link>
+  ) : (
+    <div className={classes}>{body}</div>
+  );
+}
+
+/** Cienki pasek segmentowy (udziały), 8 px, 2 px przerwy. */
+export function SegmentBar({
+  parts,
+  label,
+  className,
+}: {
+  parts: { label: string; value: number; color: string }[];
+  label: string;
+  className?: string;
+}) {
+  const total = parts.reduce((s, p) => s + p.value, 0);
+  if (total === 0) return <div className={clsx("h-2 rounded-full bg-sunken", className)} />;
+  return (
+    <div
+      role="img"
+      aria-label={`${label}: ${parts.map((p) => `${p.label} ${p.value}`).join(", ")}`}
+      className={clsx("flex h-2 gap-0.5 overflow-hidden rounded-full", className)}
+    >
+      {parts
+        .filter((p) => p.value > 0)
+        .map((p) => (
+          <span
+            key={p.label}
+            title={`${p.label}: ${p.value}`}
+            className="dm-dot h-full first:rounded-l-full last:rounded-r-full"
+            style={{ width: `${(p.value / total) * 100}%`, ["--d" as string]: p.color }}
+          />
+        ))}
+    </div>
+  );
+}
