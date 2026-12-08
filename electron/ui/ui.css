@@ -259,10 +259,14 @@ input:focus {
 }
 
 /* --- Komunikat w oknie głównym („Pobieram dane…”) --- */
+html:has(body.notice-body),
 body.notice-body {
   background: transparent;
+  overflow: hidden;
+}
+body.notice-body {
   min-height: 0;
-  padding: 4px;
+  padding: 4px 4px 12px;
 }
 .notice {
   display: flex;

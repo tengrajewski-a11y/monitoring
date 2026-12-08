@@ -325,5 +325,15 @@ export class EmbeddedPostgres {
     } finally {
       await c.end();
     }
+    // unaccent: wyszukiwarka normalizuje polskie znaki (search_unaccent). Tworzymy je jako
+    // superużytkownik — aplikacja (właściciel bazy) tylko z niego korzysta.
+    const a = await this.connect(dbName);
+    try {
+      await a.query("CREATE EXTENSION IF NOT EXISTS unaccent");
+    } catch (err) {
+      log("Nie udało się utworzyć rozszerzenia unaccent (wyszukiwanie zadziała bez niego):", err.message);
+    } finally {
+      await a.end();
+    }
   }
 }

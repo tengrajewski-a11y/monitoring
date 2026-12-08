@@ -274,8 +274,8 @@ function openMainWindow({ url, partition, label }) {
 }
 
 // --- Komunikat „Pobieram dane…” (nakładka w prawym dolnym rogu okna głównego) ----------------
-const NOTICE_W = 380;
-const NOTICE_H = 118;
+const NOTICE_W = 400;
+const NOTICE_H = 150;
 
 function positionNotice() {
   if (!noticeView || !mainWindow || mainWindow.isDestroyed()) return;
