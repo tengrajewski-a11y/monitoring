@@ -41,7 +41,8 @@ function sh(cmd, args, opts = {}) {
 function which(names) {
   for (const n of names) {
     try {
-      sh("sh", ["-c", `command -v ${n}`]);
+      if (process.platform === "win32") sh("where", [n]);
+      else sh("sh", ["-c", `command -v ${n}`]);
       return n;
     } catch {
       // dalej
@@ -75,7 +76,7 @@ function fetchTarball(target) {
   const file = path.join(dir, name);
   if (!fs.existsSync(file)) {
     console.log(`[pg] pobieram ${pkg}@${PG_VERSION}…`);
-    sh("npm", ["pack", `${pkg}@${PG_VERSION}`, "--silent", "--pack-destination", dir]);
+    sh("npm", ["pack", `${pkg}@${PG_VERSION}`, "--silent", "--pack-destination", dir], { shell: process.platform === "win32" });
   }
   if (!fs.existsSync(file)) throw new Error(`Nie znaleziono pobranego pliku ${file}`);
   return file;
@@ -140,10 +141,13 @@ function fetchVcRuntime() {
 }
 
 /** Zależności Mach-O (@rpath / @loader_path) — do usunięcia nieużywanych duplikatów bibliotek. */
-function machoDeps(file, arch) {
+function machoDeps(file, arch, tool) {
   let out = "";
   try {
-    out = sh("llvm-objdump", ["--macho", "--dylibs-used", `--arch=${arch}`, file]);
+    out =
+      tool === "otool"
+        ? sh("otool", ["-arch", arch, "-L", file])
+        : sh(tool, ["--macho", "--dylibs-used", `--arch=${arch}`, file]);
   } catch {
     return [];
   }
@@ -158,8 +162,9 @@ function machoDeps(file, arch) {
 function pruneDarwin(dir, arch) {
   const lipoArch = arch === "arm64" ? "arm64" : "x86_64";
   const lipo = which(["llvm-lipo", "llvm-lipo-18", "llvm-lipo-17", "lipo"]);
-  const objdump = which(["llvm-objdump"]);
-  if (!objdump) throw new Error("Do przygotowania wersji macOS potrzebny jest llvm-objdump (pakiet llvm).");
+  // Linux: llvm-objdump (pakiet llvm); macOS: otool (Xcode Command Line Tools).
+  const objdump = which(["llvm-objdump", "llvm-objdump-18", "llvm-objdump-17", "otool"]);
+  if (!objdump) throw new Error("Do przygotowania wersji macOS potrzebny jest llvm-objdump (pakiet llvm) albo otool.");
   const lib = path.join(dir, "lib");
   // 1) Zostawiamy tylko biblioteki osiągalne z bin/* i lib/postgresql/* (pakiet zawiera kopie
   //    zamiast dowiązań, np. libicudata.dylib, libicudata.68.dylib i libicudata.68.2.dylib po 55 MB).
@@ -167,7 +172,7 @@ function pruneDarwin(dir, arch) {
   const queue = [...walk(path.join(dir, "bin")), ...walk(path.join(lib, "postgresql"))];
   while (queue.length) {
     const f = queue.pop();
-    for (const dep of machoDeps(f, lipoArch)) {
+    for (const dep of machoDeps(f, lipoArch, objdump)) {
       if (!needed.has(dep) && fs.existsSync(path.join(lib, dep))) {
         needed.add(dep);
         queue.push(path.join(lib, dep));

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Automatyczna weryfikacja aplikacji desktopowej na Linuksie (bez ekranu: xvfb-run).
+// Automatyczna weryfikacja aplikacji desktopowej na Linuksie (bez ekranu: xvfb-run); ten sam
+// skrypt uruchamia workflow .github/workflows/desktop.yml na Windows i macOS.
 //
 //   xvfb-run -a node scripts/desktop/verify-linux.mjs [--app=release/linux-unpacked/omnitoring | --app=dev]
 //            [--remote-url=http://127.0.0.1:3300] [--keep]
@@ -32,7 +33,13 @@ const arg = (name, def) => {
   const a = process.argv.find((x) => x.startsWith(`--${name}=`));
   return a ? a.slice(name.length + 3) : def;
 };
-const APP = arg("app", path.join(ROOT, "release", "linux-unpacked", "omnitoring"));
+// Domyślna ścieżka spakowanej aplikacji (skrypt działa też na Windows/macOS — workflow CI).
+const DEFAULT_APP = {
+  linux: path.join(ROOT, "release", "linux-unpacked", "omnitoring"),
+  win32: path.join(ROOT, "release", "win-unpacked", "Omnitoring.exe"),
+  darwin: path.join(ROOT, "release", process.arch === "arm64" ? "mac-arm64" : "mac", "Omnitoring.app", "Contents", "MacOS", "Omnitoring"),
+}[process.platform];
+const APP = arg("app", DEFAULT_APP);
 const REMOTE_URL = arg("remote-url", null);
 const KEEP = process.argv.includes("--keep");
 const ADMIN = { email: "admin@omnitoring.test", password: "Test-Omnitoring-2026!" };
@@ -72,8 +79,9 @@ async function check(name, fn) {
 
 function launchOpts(userData) {
   const isDev = APP === "dev";
-  const executablePath = isDev ? path.join(ROOT, "node_modules", "electron", "dist", "electron") : path.resolve(APP);
-  const args = [...(isDev ? [path.join(ROOT, "dist", "desktop", "app")] : []), "--no-sandbox"];
+  // require("electron") w Node zwraca ścieżkę do pliku wykonywalnego Electrona.
+  const executablePath = isDev ? require(path.join(ROOT, "node_modules", "electron")) : path.resolve(APP);
+  const args = [...(isDev ? [path.join(ROOT, "dist", "desktop", "app")] : []), ...(process.platform === "linux" ? ["--no-sandbox"] : [])];
   const env = { ...process.env, OMNITORING_USER_DATA_DIR: userData, ELECTRON_DISABLE_SECURITY_WARNINGS: "1" };
   delete env.NODE_OPTIONS;
   return { executablePath, args, env, timeout: 60_000 };
