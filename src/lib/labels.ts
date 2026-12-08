@@ -72,7 +72,7 @@ export const PLATFORM_LABEL: Record<string, string> = {
 export function platformGroup(platform: string | null | undefined): string {
   if (!platform) return "";
   const [head, rest] = platform.split(":", 2);
-  if (head === "composio" && rest) return rest;
+  if ((head === "composio" || head === "apify") && rest) return rest;
   return head;
 }
 
@@ -80,6 +80,7 @@ export function platformLabel(platform: string | null | undefined): string {
   if (!platform) return "—";
   if (PLATFORM_LABEL[platform]) return PLATFORM_LABEL[platform];
   if (platform.startsWith("composio:")) return `${platformLabel(platform.slice(9))} (Composio)`;
+  if (platform.startsWith("apify:")) return `${platformLabel(platform.slice(6))} (Apify)`;
   if (platform.startsWith("import:")) return `Import: ${platform.slice(7)}`;
   return PLATFORM_LABEL[platformGroup(platform)] ?? platform;
 }

@@ -5,7 +5,7 @@
  *  1. kontekst z bazy: aktywne dziedziny (+ słowa kluczowe, + angielskie terminy z
  *     `src/lib/domains.ts`) i aktywne frazy obserwowane (WatchPhrase),
  *  2. uruchomienie włączonych konektorów (Google News, RSS PL/UE, gov.pl, Telegram,
- *     Mastodon, Bluesky, YouTube, X, Composio…) — konektor bez klucza jest pomijany,
+ *     Mastodon, Bluesky, YouTube, X, Apify, Composio…) — konektor bez klucza jest pomijany,
  *  3. klasyfikacja (dziedziny + frazy) i filtr istotności dla źródeł ogólnych,
  *  4. deduplikacja w przebiegu (externalId / kanoniczny URL / odcisk tytułu) oraz
  *     względem bazy (externalId, URL, ten sam tytuł z ostatnich dni),
@@ -19,6 +19,7 @@ import { prisma } from "../db";
 import { DOMAINS } from "../domains";
 import type { MediaConnectorResult, MediaItem } from "../types";
 import type { Prisma, SourceType } from "../../generated/prisma/client";
+import { apifyConnectors } from "../connectors/media/apify";
 import { blueskyConnector } from "../connectors/media/bluesky";
 import { dedupMediaItems, titleFingerprint, urlKey } from "../connectors/media/canonical";
 import { composioConnectors } from "../connectors/media/composio";
@@ -46,6 +47,7 @@ export function mediaConnectors(env: NodeJS.ProcessEnv = process.env): MediaConn
     blueskyConnector,
     youtubeConnector,
     xConnector,
+    ...apifyConnectors(env),
     ...composioConnectors(env),
   ];
 }
