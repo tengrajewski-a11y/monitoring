@@ -21,8 +21,8 @@
     "typecheck": "tsc --noEmit",
     "desktop:build": "node scripts/desktop/build.mjs",
     "desktop:dev": "node scripts/desktop/build.mjs && electron dist/desktop/app",
-    "desktop:dist:linux": "node scripts/desktop/build.mjs --pg=linux-x64 && electron-builder --linux --x64 --config electron-builder.yml",
-    "desktop:dist:win": "node scripts/desktop/build.mjs --pg=win32-x64 && electron-builder --win --x64 --config electron-builder.yml",
+    "desktop:dist:linux": "node scripts/desktop/build.mjs --pg=linux-x64 && node scripts/desktop/dist.mjs linux",
+    "desktop:dist:win": "node scripts/desktop/build.mjs --pg=win32-x64 && node scripts/desktop/dist.mjs win",
     "desktop:dist:mac": "node scripts/desktop/build.mjs --pg=darwin-arm64,darwin-x64 && node scripts/desktop/build-mac.mjs",
     "desktop:verify:linux": "xvfb-run -a node scripts/desktop/verify-linux.mjs",
     "desktop:verify:packages": "node scripts/desktop/verify-packages.mjs"
