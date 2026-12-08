@@ -10,7 +10,6 @@
  */
 import {
   Bell,
-  BookMarked,
   FileStack,
   LayoutDashboard,
   Landmark,
@@ -19,7 +18,6 @@ import {
   Search,
   Settings,
   Shapes,
-  Sparkles,
   UserRound,
   Users,
   type LucideIcon,
@@ -41,7 +39,7 @@ export type NavItem = {
 export type NavGroup = { id: string; label: string | null; items: NavItem[] };
 
 /** Strony budowane równolegle przez innych ekspertów (jeszcze nie w tej gałęzi). */
-export const PENDING_ROUTES: readonly string[] = ["/sejm", "/social", "/szukaj", "/zapytaj", "/briefy", "/ludzie"];
+export const PENDING_ROUTES: readonly string[] = ["/sejm", "/social", "/szukaj", "/ludzie"];
 
 /** Flaga: pokazywać wpisy „wkrótce” (true) czy je ukrywać (false). */
 export const SHOW_PENDING = true;
@@ -78,14 +76,12 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Inteligencja",
     items: [
       { href: "/szukaj", label: "Szukaj", icon: Search, keywords: "wyszukiwanie kontekstowe" },
-      { href: "/zapytaj", label: "Zapytaj AI", icon: Sparkles, keywords: "asystent ai pytanie" },
-      { href: "/briefy", label: "Briefy", icon: BookMarked, keywords: "raporty podsumowania ai" },
     ],
   },
   {
     id: "ludzie",
     label: "Ludzie",
-    items: [{ href: "/ludzie", label: "Posłowie i interesariusze", icon: UserRound, keywords: "posłowie interesariusze osoby" }],
+    items: [{ href: "/ludzie", label: "Interesariusze", icon: UserRound, keywords: "posłowie interesariusze osoby ludzie" }],
   },
   {
     id: "admin",

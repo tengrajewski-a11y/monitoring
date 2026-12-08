@@ -211,8 +211,7 @@ Ikony dekoracyjne mają `aria-hidden`, ikony-przyciski — `aria-label`.
 
 ## 11. Wytyczne dla nowych ekranów
 
-Nowe strony (np. `/sejm`, `/ludzie`, `/szukaj`, `/zapytaj`, `/briefy`,
-`/social`) budujemy wyłącznie z prymitywów `src/components/ui`:
+Nowe strony (np. `/sejm`, `/ludzie`, `/szukaj`, `/social`) budujemy wyłącznie z prymitywów `src/components/ui`:
 
 ```tsx
 <PageHeader eyebrow="Legislacja" title="Sejm" description="…" actions={…} />
@@ -227,5 +226,5 @@ Nowe strony (np. `/sejm`, `/ludzie`, `/szukaj`, `/zapytaj`, `/briefy`,
 - Wpis nawigacji dodaj w `src/lib/nav.ts` (jedno miejsce) i usuń go z
   listy `PENDING_ROUTES`, gdy strona istnieje.
 - Dodaj `loading.tsx` ze `<Skeleton…>` o kształcie docelowej treści.
-- Treść AI (Zapytaj AI, Briefy) oznaczaj ikoną `Sparkles` i akcentem;
-  cytowane źródła jako `ChannelChip` z linkiem.
+- Funkcje AI (Zapytaj AI, Briefy) są na razie wstrzymane przez właściciela;
+  po ich powrocie oznaczać je ikoną `Sparkles` i akcentem.

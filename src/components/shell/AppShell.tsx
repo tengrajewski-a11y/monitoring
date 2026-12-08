@@ -130,7 +130,7 @@ function NavLink({ item, pathname, onNavigate }: { item: NavItem; pathname: stri
       />
       <span className="truncate">{item.label}</span>
       {pending && (
-        <span className="ml-auto rounded-full border border-border px-1.5 text-[0.625rem] font-medium uppercase tracking-wide text-muted">
+        <span className="ml-auto text-[0.6875rem] font-normal text-subtle">
           wkrótce
         </span>
       )}
