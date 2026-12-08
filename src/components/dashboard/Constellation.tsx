@@ -4,7 +4,7 @@ import type { ChannelStat } from "@/lib/overview";
 import { SYMBOL_RING } from "@/components/brand/Brand";
 import { ChannelIcon } from "@/components/ui/ChannelIcon";
 
-const W = 520;
+const W = 640;
 const H = 340;
 const CX = W / 2;
 const CY = H / 2;

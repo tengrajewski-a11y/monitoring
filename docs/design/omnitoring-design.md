@@ -125,7 +125,11 @@ traktuje je jako **dowolny hex**: kropka w pełnym kolorze, tło chipu
 `color-mix(… 10%, transparent)`, **tekst zawsze w tokenie tekstu** (nie w
 kolorze dziedziny — gwarancja kontrastu). Wartości domyślne (dopracowane):
 Energetyka i klimat `#1E6F5C`, Zdrowie i farmacja `#8E3B46`, Cyfryzacja i
-telekomunikacja `#2A4B8D`, Handel i e-commerce `#B8722A`.
+telekomunikacja `#2A4B8D`, Handel i e-commerce `#B8722A`, Tytoń i wyroby nikotynowe
+`#6E6A2F` (oliwkowy). Siatki dziedzin są niezależne od liczby dziedzin
+(`repeat(auto-fit, minmax(…))`) — dodanie kolejnej nie wymaga zmian w UI.
+W ciemnym motywie kropka dziedziny jest rozjaśniana (`color-mix` z bielą),
+więc ciemne kolory (oliwkowy, granatowy) pozostają czytelne.
 
 ### Kanały
 Zdefiniowane w `src/lib/channels.ts` — każdy kanał ma etykietę, ikonę, kolor

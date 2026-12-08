@@ -22,7 +22,7 @@ export default async function DziedzinyAdminPage() {
         Poniżej zmienisz nazwę, opis, kolor i widoczność dziedziny.
       </p>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
         {domains.map((domain) => (
           <Card key={domain.id} as="article">
             <div className="flex items-center justify-between gap-3">
