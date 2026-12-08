@@ -104,6 +104,30 @@ const envSchema = z.object({
 
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_TRANSCRIBE_MODEL: z.string().optional(),
+
+  // ─── Wyszukiwanie kontekstowe (/szukaj) — wszystko opcjonalne ─────────────
+  /** Dostawca osadzeń: local (domyślnie, CPU, bez klucza), openai (płatny, OPENAI_API_KEY), none (tylko FTS). */
+  EMBEDDINGS_PROVIDER: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim() !== "" ? v.trim().toLowerCase() : undefined))
+    .refine((v) => v === undefined || ["local", "openai", "none"].includes(v), {
+      message: 'EMBEDDINGS_PROVIDER może mieć wartość "local", "openai" albo "none".',
+    }),
+  EMBEDDINGS_MODEL: z.string().optional(),
+  EMBEDDINGS_DIMS: z
+    .string()
+    .optional()
+    .refine((v) => !v || /^\d+$/.test(v.trim()), { message: "EMBEDDINGS_DIMS musi być liczbą całkowitą." }),
+  EMBEDDINGS_DTYPE: z.string().optional(),
+  EMBEDDINGS_CACHE_DIR: z.string().optional(),
+  SEARCH_VECTOR_MAX_DISTANCE: z
+    .string()
+    .optional()
+    .refine((v) => !v || (Number(v) > 0 && Number(v) <= 2), {
+      message: "SEARCH_VECTOR_MAX_DISTANCE musi być liczbą z zakresu (0, 2] (odległość kosinusowa).",
+    }),
+  SEARCH_INDEX_AFTER_INGEST: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -132,6 +156,11 @@ export function validateEnv(source: Record<string, string | undefined> = process
   }
 
   const env = parsed.data;
+  if (env.EMBEDDINGS_PROVIDER === "openai" && !env.OPENAI_API_KEY) {
+    warnings.push(
+      "EMBEDDINGS_PROVIDER=openai bez OPENAI_API_KEY — wyszukiwanie semantyczne wyłączone (działa tylko pełnotekstowe). Ustaw EMBEDDINGS_PROVIDER=local, aby liczyć osadzenia lokalnie i bezpłatnie.",
+    );
+  }
   if (env.NODE_ENV === "production" && !env.INGEST_SECRET && !env.CRON_SECRET && !env.INGEST_INTERVAL_MINUTES) {
     warnings.push(
       "Nie ustawiono INGEST_INTERVAL_MINUTES ani INGEST_SECRET/CRON_SECRET — dane odświeżą się tylko ręcznie (przycisk „Odśwież dane”).",

@@ -10,6 +10,7 @@
  */
 import { ingestAll } from "./ingest";
 import { INGEST_LOCK_KEY, withAdvisoryLock } from "./ingest-lock";
+import { indexSearchAfterIngest, type SearchIndexOutcome } from "./search/after-ingest";
 
 export type IngestTrigger = "interval" | "api" | "cron" | "manual";
 
@@ -19,6 +20,8 @@ export type IngestionSummary = {
   finishedAt: string;
   durationMs: number;
   legislation: Awaited<ReturnType<typeof ingestAll>>;
+  /** Wynik dociągnięcia indeksu wyszukiwania (null = wyłączone). */
+  search: SearchIndexOutcome;
 };
 
 export type IngestionRun = { status: "ran"; summary: IngestionSummary } | { status: "busy" };
@@ -40,6 +43,13 @@ export async function runScheduledIngestion(
     // Działa wtedy automatycznie dla harmonogramu, przycisku i crona.
     // ─────────────────────────────────────────────────────────────────────────
 
+    // ─── HOOK: INDEKS WYSZUKIWANIA (ekspert E) ───────────────────────────────
+    // Po imporcie dociągamy do indeksu /szukaj tylko nowe/zmienione rekordy
+    // (hash treści). Błąd indeksowania nie psuje importu. Wyłączenie:
+    // SEARCH_INDEX_AFTER_INGEST=0. Zostaw ten blok jako OSTATNI krok (po mediach).
+    const search = await indexSearchAfterIngest();
+    // ─────────────────────────────────────────────────────────────────────────
+
     const finished = Date.now();
     return {
       trigger,
@@ -47,6 +57,7 @@ export async function runScheduledIngestion(
       finishedAt: new Date(finished).toISOString(),
       durationMs: finished - started,
       legislation,
+      search,
     } satisfies IngestionSummary;
   });
 
