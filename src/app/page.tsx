@@ -6,6 +6,7 @@ import { isStaffRole } from "@/lib/roles";
 import { getOverview, type TimelineEntry } from "@/lib/overview";
 import { CHANNELS, CHANNEL_GROUP_LABEL, type ChannelGroup } from "@/lib/channels";
 import { pluralizePL } from "@/lib/labels";
+import { htmlToText } from "@/lib/text";
 import { RefreshButton } from "@/components/RefreshButton";
 import { Constellation } from "@/components/dashboard/Constellation";
 import { Tagline } from "@/components/brand/Brand";
@@ -300,7 +301,7 @@ function Sittings({ sittings, upcoming }: { sittings: SittingRow[]; upcoming: bo
               <span className="line-clamp-1 text-sm font-medium text-foreground">{s.committee.name}</span>
               <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted">
                 Posiedzenie nr {s.number}
-                {s.agenda ? ` · ${s.agenda}` : ""}
+                {s.agenda ? ` · ${htmlToText(s.agenda)}` : ""}
               </span>
             </span>
           </Link>
