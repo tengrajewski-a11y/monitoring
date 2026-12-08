@@ -29,6 +29,11 @@ model Domain {
   items        ItemDomain[]
   clientDomains ClientDomain[]
   watchPhrases WatchPhrase[]
+
+  // Dziennik agencji (ekspert N)
+  journalEntries   JournalEntry[]
+  stakeholders     Stakeholder[]
+  trackedProcesses TrackedProcess[]
 }
 
 /// Słowa kluczowe użyte do automatycznej klasyfikacji dokumentów do dziedziny
@@ -53,6 +58,11 @@ model Client {
   domains ClientDomain[]
   users   User[]
   watchPhrases WatchPhrase[]
+
+  // Dziennik agencji (ekspert N)
+  journalEntries   JournalEntry[]
+  stakeholders     Stakeholder[]
+  trackedProcesses TrackedProcess[]
 }
 
 /// Powiązanie klient <-> dziedziny, które go interesują
@@ -82,6 +92,8 @@ model User {
   /// tokeny JWT z inną wersją przestają działać (unieważnianie sesji).
   sessionVersion Int       @default(0)
   lastLoginAt    DateTime?
+
+  journalEntries JournalEntry[]
 
   @@index([clientId])
 }
@@ -154,6 +166,11 @@ model MonitoringItem {
 
   domains ItemDomain[]
   events  ItemEvent[]
+
+  // Dziennik agencji (ekspert N)
+  journalEntries   JournalEntry[]
+  trackedProcesses TrackedProcess[]
+  milestones       ProcessMilestone[]
 
   @@unique([source, externalId])
   @@index([source])
@@ -340,6 +357,10 @@ model Mp {
   committees CommitteeMember[]
   statements Statement[]
 
+  // Dziennik agencji (ekspert N)
+  journalEntries JournalEntry[]
+  stakeholders   Stakeholder[]
+
   @@unique([term, sejmId])
   @@index([club])
   @@index([lastName])
@@ -473,6 +494,8 @@ model SearchChunk {
   domainIds      String[]
   /// Widoczność: "domain" (klient widzi, gdy dziedziny się pokrywają), "public" (każdy zalogowany), "staff" (tylko zespół)
   visibility     String    @default("domain")
+  /// Klienci, którym udostępniono dokument (visibility "client") — np. wpis dziennika udostępniony klientowi
+  clientIds      String[]  @default([])
   meta           Json?
   /// tsvector ('simple' + unaccent), tytuł z wagą A — utrzymywany przez indexer
   tsv            Unsupported("tsvector")?
@@ -526,4 +549,176 @@ model WatchPhrase {
   @@index([active])
   @@index([clientId])
   @@index([domainId])
+}
+
+// --- Dziennik agencji, interesariusze spoza Sejmu, procesy śledzone ręcznie (ekspert N) ---
+//
+// Widoczność (`RecordVisibility`) wspólna dla wpisów, interesariuszy i procesów:
+//  - AGENCY — tylko zespół agencji (ADMIN/AGENCY),
+//  - SHARED — także użytkownicy CLIENT: klienci powiązani z rekordem; gdy rekord
+//    nie ma powiązanych klientów — klienci, których dziedziny pokrywają się z jego dziedzinami.
+// Reguła jest zaimplementowana w src/lib/journal/scope.ts (DAL) i w indeksie wyszukiwania.
+
+enum RecordVisibility {
+  AGENCY
+  SHARED
+}
+
+enum JournalEntryType {
+  NOTATKA
+  SPOTKANIE
+  WYDARZENIE
+  PROTEST
+  INFORMACJA
+  ZDJECIE
+}
+
+/// Wpis dziennika agencji: notatka, spotkanie, wydarzenie, protest/akcja, informacja, zdjęcie.
+model JournalEntry {
+  id         String           @id @default(cuid())
+  type       JournalEntryType @default(NOTATKA)
+  title      String
+  /// Treść (zwykły tekst / „markdown-lite”: akapity, listy „- ”, **pogrubienie**, linki)
+  body       String?
+  /// Kiedy zdarzenie miało miejsce (data i godzina)
+  occurredAt DateTime
+  place      String?
+  /// Linki źródłowe (http/https)
+  links      String[]         @default([])
+  /// Tagi (małe litery, bez „#”)
+  tags       String[]         @default([])
+  visibility RecordVisibility @default(AGENCY)
+  authorId   String?
+  author     User?            @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  domains      Domain[]
+  clients      Client[]
+  mps          Mp[]
+  stakeholders Stakeholder[]
+  items        MonitoringItem[]
+  processes    TrackedProcess[]
+  attachments  JournalAttachment[]
+
+  @@index([occurredAt])
+  @@index([type, occurredAt])
+  @@index([tags], type: Gin)
+}
+
+/// Załącznik (zdjęcie) wpisu — plik na dysku w UPLOADS_DIR, serwowany przez /api/zalaczniki/[id].
+model JournalAttachment {
+  id           String       @id @default(cuid())
+  entryId      String
+  entry        JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  /// Ścieżka względna w UPLOADS_DIR (generowana przez serwer, nigdy z nazwy pliku użytkownika)
+  storagePath  String       @unique
+  originalName String
+  mimeType     String
+  size         Int
+  createdAt    DateTime     @default(now())
+
+  @@index([entryId])
+}
+
+enum StakeholderType {
+  POLITYK
+  PARTIA
+  ORGANIZACJA
+  FIRMA
+  URZAD
+  RUCH
+  EKSPERT
+  MEDIA
+}
+
+/// Interesariusz spoza Sejmu (politycy, partie, organizacje, firmy, urzędy, ruchy protestujące, eksperci, media).
+model Stakeholder {
+  id           String           @id @default(cuid())
+  type         StakeholderType
+  name         String
+  /// Funkcja / rola, np. „przewodniczący”, „rzecznik”
+  role         String?
+  organization String?
+  email        String?
+  phone        String?
+  website      String?
+  /// Notatki wewnętrzne agencji — nigdy nie są pokazywane klientom
+  notes        String?
+  /// Opcjonalne powiązanie z posłem (model Mp)
+  mpId         String?
+  mp           Mp?              @relation(fields: [mpId], references: [id], onDelete: SetNull)
+  visibility   RecordVisibility @default(AGENCY)
+  active       Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  domains   Domain[]
+  clients   Client[]
+  entries   JournalEntry[]
+  processes TrackedProcess[]
+
+  @@index([type])
+  @@index([name])
+  @@index([mpId])
+}
+
+enum TrackedProcessStatus {
+  PLANOWANY
+  W_TOKU
+  ZAKONCZONY
+  WSTRZYMANY
+}
+
+enum MilestoneStatus {
+  PLANOWANY
+  ZREALIZOWANY
+  OPOZNIONY
+  ODWOLANY
+}
+
+/// Proces śledzony ręcznie (np. „AI Act — wdrożenie od stycznia”, legislacja w USA) z kamieniami milowymi.
+model TrackedProcess {
+  id          String               @id @default(cuid())
+  title       String
+  description String?
+  /// Obszar: PL / UE / USA / INNE (wolny tekst krótki, np. „USA — Kalifornia”)
+  region      String               @default("PL")
+  status      TrackedProcessStatus @default(W_TOKU)
+  startDate   DateTime?
+  endDate     DateTime?
+  tags        String[]             @default([])
+  visibility  RecordVisibility     @default(AGENCY)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  milestones   ProcessMilestone[]
+  domains      Domain[]
+  clients      Client[]
+  items        MonitoringItem[]
+  stakeholders Stakeholder[]
+  entries      JournalEntry[]
+
+  @@index([status])
+}
+
+/// Kamień milowy procesu (data planowana / faktyczna, status) — oś czasu.
+model ProcessMilestone {
+  id          String          @id @default(cuid())
+  processId   String
+  process     TrackedProcess  @relation(fields: [processId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  plannedDate DateTime?
+  actualDate  DateTime?
+  status      MilestoneStatus @default(PLANOWANY)
+  /// Opcjonalna pozycja monitoringu, której dotyczy kamień (np. publikacja aktu)
+  itemId      String?
+  item        MonitoringItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([processId])
+  @@index([plannedDate])
+  @@index([actualDate])
 }

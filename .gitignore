@@ -55,6 +55,9 @@ next-env.d.ts
 # QA screenshots (scripts/ui-screens.mjs)
 /screenshots/
 
+# załączniki dziennika agencji (UPLOADS_DIR, domyślnie ./uploads)
+/uploads/
+
 # aplikacja desktopowa (npm run desktop:*)
 /dist/
 /release/
