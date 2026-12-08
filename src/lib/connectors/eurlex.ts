@@ -10,7 +10,7 @@ import { cleanText } from "./text";
  *
  * Jedno zapytanie pobiera wszystkie dyrektywy, rozporządzenia (także wykonawcze
  * i delegowane), wnioski ustawodawcze KE (COM/PC) i komunikaty KE (COM/DC) z ostatnich
- * EURLEX_DAYS dni (domyślnie 180) — z tytułem angielskim i, jeśli jest, polskim.
+ * EURLEX_DAYS dni (domyślnie 365) — z tytułem angielskim i, jeśli jest, polskim.
  * Klasyfikacja do dziedzin odbywa się lokalnie na tytule angielskim (`euKeywords`
  * z domains.ts); pozycje bez dziedziny są pomijane. Zapytanie trwa zwykle 1–3 s.
  *
@@ -181,7 +181,7 @@ export async function runSparqlQuery(query: string, timeoutMs = 20_000): Promise
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function fetchEurLexItems(_opts: ConnectorOptions = {}): Promise<ConnectorResult> {
   try {
-    const days = envInt("EURLEX_DAYS", 180);
+    const days = envInt("EURLEX_DAYS", 365);
     const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
     const bindings = await runSparqlQuery(buildEurLexQuery(since));
     const items = mapEurLexBindings(bindings);
