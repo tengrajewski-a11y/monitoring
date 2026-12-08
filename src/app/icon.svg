@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6A62F7"/>
-      <stop offset="1" stop-color="#3A31C2"/>
+      <stop offset="0" stop-color="#2A4F86"/>
+      <stop offset="1" stop-color="#14233F"/>
     </linearGradient>
     <radialGradient id="h" cx="0.28" cy="0.18" r="0.9">
       <stop offset="0" stop-color="#ffffff" stop-opacity="0.20"/>
@@ -13,6 +13,6 @@
   <rect width="1024" height="1024" rx="228" fill="url(#h)"/>
   <g transform="translate(160 160) scale(11)">
     <path d="M42.97 11.79A23 23 0 0 1 54.61 27.81M54.61 36.19A23 23 0 0 1 42.97 52.21M35.00 54.80A23 23 0 0 1 16.17 48.68M11.24 41.90A23 23 0 0 1 11.24 22.10M16.17 15.32A23 23 0 0 1 35.00 9.20" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>
-    <circle cx="32" cy="32" r="8" fill="#ffffff"/>
+    <circle cx="32" cy="32" r="8" fill="#D9A54A"/>
   </g>
 </svg>
