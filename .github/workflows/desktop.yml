@@ -1,0 +1,92 @@
+# Aplikacja desktopowa Omnitoring — budowanie na natywnych systemach (uruchamiane ręcznie).
+# Actions → „Desktop (Windows / macOS / Linux)” → Run workflow. Gotowe pliki: zakładka Artifacts.
+# Każdy job po zbudowaniu uruchamia aplikację (Playwright) w trybie lokalnym: wbudowany
+# PostgreSQL, migracje, konto administratora, logowanie i pulpit z 5 dziedzinami.
+name: Desktop (Windows / macOS / Linux)
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify:
+        description: "Uruchom test aplikacji po zbudowaniu (tryb lokalny)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  PLAYWRIGHT_VERSION: "1.63.0"
+
+jobs:
+  windows:
+    name: Windows x64 (.exe)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:dist:win
+      - name: Test aplikacji (tryb lokalny)
+        if: ${{ inputs.verify }}
+        run: |
+          npm install --no-save playwright@${{ env.PLAYWRIGHT_VERSION }}
+          node scripts/desktop/verify-linux.mjs --app=release/win-unpacked/Omnitoring.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Omnitoring-Windows-x64
+          path: release/Omnitoring-Setup-*.exe
+          if-no-files-found: error
+
+  macos:
+    name: macOS arm64 + x64 (.dmg)
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Na macOS build-mac.mjs używa electron-builder (hdiutil, podpis ad-hoc „-”).
+      - run: npm run desktop:dist:mac
+      - name: Test aplikacji (tryb lokalny, arm64)
+        if: ${{ inputs.verify }}
+        run: |
+          npm install --no-save playwright@${{ env.PLAYWRIGHT_VERSION }}
+          node scripts/desktop/verify-linux.mjs --app=release/mac-arm64/Omnitoring.app/Contents/MacOS/Omnitoring
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Omnitoring-macOS
+          path: release/Omnitoring-*.dmg
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64 (.AppImage)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:dist:linux
+      - name: Test aplikacji (tryb lokalny)
+        if: ${{ inputs.verify }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb
+          npm install --no-save playwright@${{ env.PLAYWRIGHT_VERSION }}
+          xvfb-run -a node scripts/desktop/verify-linux.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Omnitoring-Linux-x64
+          path: release/Omnitoring-*.AppImage
+          if-no-files-found: error

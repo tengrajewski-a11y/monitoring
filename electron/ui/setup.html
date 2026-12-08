@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
+    <title>Omnitoring — konfiguracja</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <div class="glow" aria-hidden="true"></div>
+    <main class="page">
+      <header class="brand">
+        <picture>
+          <source srcset="brand/omnitoring-wordmark-dark.svg" media="(prefers-color-scheme: dark)" />
+          <img class="wordmark" src="brand/omnitoring-wordmark.svg" alt="Omnitoring" />
+        </picture>
+        <span class="tagline" lang="en">All Channels. <em>One Intelligence.</em></span>
+      </header>
+
+      <div class="content">
+        <!-- 1. Wybór trybu -->
+        <section id="choose" data-testid="choose">
+          <h1>Jak chcesz korzystać z Omnitoring?</h1>
+          <p class="lead">Wybierz sposób pracy. Możesz go później zmienić w menu <strong>Aplikacja → Zmień tryb pracy</strong>.</p>
+          <div class="modes">
+            <button type="button" class="mode" id="pick-remote" data-testid="pick-remote">
+              <span class="badge">Zalecane</span>
+              <h2>Serwer agencji</h2>
+              <p>Łączysz się z serwerem Omnitoring Twojej agencji. Wspólne dane zespołu, konta i alerty — aplikacja działa jak okno na serwer.</p>
+            </button>
+            <button type="button" class="mode" id="pick-local" data-testid="pick-local">
+              <span class="badge neutral">Bez serwera</span>
+              <h2>Ten komputer (tryb lokalny)</h2>
+              <p>Baza danych i serwer działają na tym komputerze. Dla jednej osoby, np. do testów albo pracy bez serwera agencji.</p>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2a. Serwer agencji -->
+        <section id="remote" hidden>
+          <h1>Serwer agencji</h1>
+          <p class="lead">Podaj adres serwera Omnitoring, który otrzymałeś od administratora (np. <code>https://omnitoring.twojafirma.pl</code>).</p>
+          <div class="card">
+            <form id="remote-form" novalidate>
+              <label>
+                Adres serwera
+                <input id="remote-url" data-testid="remote-url" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://omnitoring.twojafirma.pl" required />
+              </label>
+              <div id="remote-msg" class="msg" data-testid="remote-msg" hidden></div>
+              <div class="actions end">
+                <button type="button" class="btn back">Wstecz</button>
+                <button type="submit" class="btn primary" id="remote-submit" data-testid="remote-submit">Sprawdź i połącz</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- 2b. Tryb lokalny -->
+        <section id="local" hidden>
+          <h1>Ten komputer (tryb lokalny)</h1>
+          <p class="lead" id="local-lead">Aplikacja utworzy na tym komputerze własną bazę danych i konto administratora. Pierwsze uruchomienie trwa zwykle do minuty, potem w tle pobierane są dane ze źródeł.</p>
+          <div id="local-warning" class="msg warn" hidden></div>
+          <div class="card">
+            <form id="local-form" novalidate>
+              <div id="local-new">
+                <div class="row">
+                  <label>
+                    <span>Imię i nazwisko <span class="hint">(opcjonalnie)</span></span>
+                    <input id="admin-name" data-testid="admin-name" type="text" autocomplete="name" maxlength="100" />
+                  </label>
+                  <label>
+                    E-mail administratora
+                    <input id="admin-email" data-testid="admin-email" type="email" autocomplete="username" required />
+                  </label>
+                </div>
+                <div class="row spaced">
+                  <label>
+                    Hasło
+                    <input id="admin-password" data-testid="admin-password" type="password" autocomplete="new-password" required />
+                    <span class="hint">Min. 12 znaków. Tym hasłem zalogujesz się w aplikacji.</span>
+                  </label>
+                  <label>
+                    Powtórz hasło
+                    <input id="admin-password2" data-testid="admin-password2" type="password" autocomplete="new-password" required />
+                  </label>
+                </div>
+              </div>
+              <p id="local-existing" class="hint" hidden></p>
+              <p class="hint" id="local-where"></p>
+              <div id="local-msg" class="msg error" data-testid="local-msg" hidden></div>
+              <div class="actions end">
+                <button type="button" class="btn back">Wstecz</button>
+                <button type="submit" class="btn primary" id="local-submit" data-testid="local-submit">Utwórz bazę i uruchom</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- 3. Postęp -->
+        <section id="progress" hidden>
+          <div class="card progress" data-testid="progress">
+            <div class="spinner" aria-hidden="true"></div>
+            <div><strong id="progress-text">Uruchamianie…</strong></div>
+            <ul class="steps" id="progress-steps"></ul>
+          </div>
+        </section>
+      </div>
+
+      <footer class="footer">
+        <span class="endorsement">by <img src="brand/trinity-trust-logo.webp" alt="Trinity Trust Corporate Counsel" /></span>
+      </footer>
+    </main>
+    <script src="setup.js"></script>
+  </body>
+</html>

@@ -54,3 +54,8 @@ next-env.d.ts
 
 # QA screenshots (scripts/ui-screens.mjs)
 /screenshots/
+
+# aplikacja desktopowa (npm run desktop:*)
+/dist/
+/release/
+/.desktop-cache/

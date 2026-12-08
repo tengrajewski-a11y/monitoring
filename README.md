@@ -127,6 +127,13 @@ bash deploy/deploy.sh
 Ten skrypt sam pobiera zmiany z GitHuba, instaluje zależności, synchronizuje
 bazę, buduje aplikację i bezprzestojowo przeładowuje proces PM2.
 
+## Aplikacja desktopowa (Windows / macOS)
+
+Instalatory `.exe` (Windows 10/11 x64) i `.dmg` (macOS 11+, Apple Silicon i Intel) — tryb
+**„Serwer agencji”** (okno na serwer VPS) albo **„Ten komputer”** (wbudowany PostgreSQL i serwer).
+Instalacja, pierwsze uruchomienie, dane, kopie zapasowe i budowanie: [`docs/desktop.md`](docs/desktop.md)
+(`npm run desktop:dist:win`, `npm run desktop:dist:mac`, `npm run desktop:dist:linux`).
+
 ## Logowanie i panel administracyjny
 
 Cała aplikacja (poza `/login`) wymaga zalogowania — wymusza to `src/proxy.ts`

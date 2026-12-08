@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'" />
+    <title>Omnitoring — pobieranie danych</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="notice-body">
+    <div class="notice" role="status" aria-live="polite" data-testid="notice">
+      <div id="icon" class="spinner" aria-hidden="true"></div>
+      <div>
+        <strong id="notice-title">Pobieram dane…</strong>
+        <p id="notice-text">Pierwszy import z Sejmu, RCL, EUR-Lex i mediów może potrwać kilka minut. Możesz w tym czasie korzystać z aplikacji.</p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="reload" hidden>Odśwież widok</button>
+          <button type="button" class="btn" id="close">Ukryj</button>
+        </div>
+      </div>
+    </div>
+    <script src="notice.js"></script>
+  </body>
+</html>

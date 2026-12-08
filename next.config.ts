@@ -35,7 +35,17 @@ const securityHeaders = [
 ];
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Aplikacja desktopowa (Electron, `npm run desktop:build`) potrzebuje samodzielnego
+// serwera z `.next/standalone`. Włączane tylko przez NEXT_OUTPUT=standalone — build
+// na VPS / Vercelu pozostaje bez zmian. Korzeń śledzenia plików = katalog projektu
+// (inaczej Next może wybrać katalog nadrzędny z innym package-lock.json).
+const standalone: Partial<NextConfig> =
+  process.env.NEXT_OUTPUT === "standalone"
+    ? { output: "standalone", outputFileTracingRoot: process.cwd(), turbopack: { root: process.cwd() } }
+    : {};
+
 const nextConfig: NextConfig = {
+  ...standalone,
   poweredByHeader: false,
   experimental: {
     serverActions: {

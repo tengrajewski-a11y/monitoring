@@ -5,6 +5,8 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Pliki CommonJS (aplikacja desktopowa: preload, server-runner, hook electron-builder).
+  { files: ["**/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -17,6 +19,7 @@ const eslintConfig = defineConfig([
     ".cache/**",
     "release/**",
     "dist/**",
+    ".desktop-cache/**",
   ]),
 ]);
 
