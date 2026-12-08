@@ -118,10 +118,12 @@ for (const scheme of SCHEMES) {
         if (m.type() === "error") errors.push(m.text().slice(0, 300));
       });
       page.on("pageerror", (e) => errors.push(`pageerror: ${String(e).slice(0, 300)}`));
-      const res = await page.goto(`${BASE}${url}`, { waitUntil: "networkidle" }).catch((e) => {
+      const res = await page.goto(`${BASE}${url}`, { waitUntil: "load", timeout: 60000 }).catch((e) => {
         errors.push(`goto: ${e}`);
         return null;
       });
+      // W buildzie produkcyjnym Next.js prefetchuje linki — czekamy na ciszę w sieci, ale z limitem.
+      await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(250);
       // Strony 404 celowo zwracają status 404 — to nie błąd konsoli.
       if (opts.expect404 || name === "nie-znaleziono" || name === "wkrotce-sejm") {

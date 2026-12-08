@@ -116,6 +116,8 @@ function NavLink({ item, pathname, onNavigate }: { item: NavItem; pathname: stri
     <Link
       href={item.href}
       onClick={onNavigate}
+      // Moduły „wkrótce” nie istnieją jeszcze w tej gałęzi — bez prefetchu (unikamy 404 w tle).
+      prefetch={pending ? false : undefined}
       aria-current={active ? "page" : undefined}
       className={clsx(
         "group relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-150",
@@ -463,6 +465,7 @@ function MoreSheet({
                       <Link
                         href={it.href}
                         onClick={onClose}
+                        prefetch={isPendingRoute(it.href) ? false : undefined}
                         aria-current={active ? "page" : undefined}
                         className={clsx(
                           "flex min-h-11 items-center gap-2.5 rounded-md border px-3 py-2 text-sm font-medium",
