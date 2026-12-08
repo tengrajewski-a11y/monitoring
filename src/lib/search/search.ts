@@ -79,6 +79,12 @@ export type SearchOptions = {
 const CANDIDATES = 80;
 /** Poniżej tylu trafień zapytania AND dokładamy zapytanie OR (pytania w języku naturalnym). */
 const MIN_AND_HITS = 5;
+/**
+ * Wagi list w RRF: [FTS „wszystkie słowa”, FTS „dowolne słowo” (fallback), kNN].
+ * Trafienia OR są słabym sygnałem (np. samo „morze” z pytania o „wiatraki na morzu”),
+ * więc nie mogą przeważyć mocnych wyników semantycznych.
+ */
+export const FUSION_WEIGHTS = [1, 0.35, 1] as const;
 
 export type ChunkRow = {
   id: string;
@@ -250,7 +256,7 @@ export async function hybridSearch(options: SearchOptions): Promise<SearchResult
   if (!hasPositiveTerms(parsed) && !q.replace(/[-"„”\s]/g, "")) return browse(db, where, limit, started);
 
   const stems = highlightStems(parsed);
-  const ftsIds = await runFts(db, parsed, where);
+  const fts = await runFts(db, parsed, where);
 
   let vectorIds: string[] = [];
   const distances = new Map<string, number>();
@@ -274,7 +280,7 @@ export async function hybridSearch(options: SearchOptions): Promise<SearchResult
     }
   }
 
-  const fused = reciprocalRankFusion([ftsIds, vectorIds]);
+  const fused = reciprocalRankFusion([fts.and, fts.or, vectorIds], { weights: FUSION_WEIGHTS });
   const rows = await loadChunks(
     db,
     fused.map((f) => f.id),
@@ -283,8 +289,8 @@ export async function hybridSearch(options: SearchOptions): Promise<SearchResult
     .map((f) => ({
       id: f.id,
       score: f.score,
-      ftsRank: f.ranks[0],
-      vectorRank: f.ranks[1],
+      ftsRank: f.ranks[0] ?? (f.ranks[1] === null ? null : fts.and.length + f.ranks[1]),
+      vectorRank: f.ranks[2],
       vectorDistance: distances.get(f.id) ?? null,
       row: rows.get(f.id)!,
     }))
@@ -297,7 +303,7 @@ export async function hybridSearch(options: SearchOptions): Promise<SearchResult
     hits,
     typeCounts: countTypes(docs.map((d) => ({ docType: d.best.row.docType }))),
     total: docs.length,
-    mode: provider && !vectorError ? (ftsIds.length > 0 ? "hybrid" : "vector") : "fts",
+    mode: provider && !vectorError ? (fts.and.length + fts.or.length > 0 ? "hybrid" : "vector") : "fts",
     stems,
     tookMs: Date.now() - started,
     vectorError,
@@ -306,18 +312,18 @@ export async function hybridSearch(options: SearchOptions): Promise<SearchResult
 
 async function runFts(db: PrismaClient, parsed: ParsedQuery, where: Prisma.Sql) {
   const andQuery = toTsQuery(parsed, "and");
-  if (!andQuery) return [] as string[];
-  const andRows = await ftsCandidates(db, andQuery, where, CANDIDATES);
-  const ids = andRows.map((r) => r.id);
+  const out = { and: [] as string[], or: [] as string[] };
+  if (!andQuery) return out;
+  out.and = (await ftsCandidates(db, andQuery, where, CANDIDATES)).map((r) => r.id);
   const positiveCount = parsed.terms.length + parsed.phrases.length;
-  if (andRows.length < MIN_AND_HITS && positiveCount > 1) {
+  if (out.and.length < MIN_AND_HITS && positiveCount > 1) {
     const orQuery = toTsQuery(parsed, "or");
     if (orQuery) {
-      const orRows = await ftsCandidates(db, orQuery, where, CANDIDATES);
-      for (const r of orRows) if (!ids.includes(r.id)) ids.push(r.id);
+      const seen = new Set(out.and);
+      out.or = (await ftsCandidates(db, orQuery, where, CANDIDATES)).map((r) => r.id).filter((id) => !seen.has(id));
     }
   }
-  return ids;
+  return out;
 }
 
 async function dropExcluded(db: PrismaClient, parsed: ParsedQuery, ids: string[]): Promise<string[]> {
