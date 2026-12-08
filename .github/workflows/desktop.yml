@@ -5,6 +5,9 @@
 name: Desktop (Windows / macOS / Linux)
 
 on:
+  # Wypchnięcie tagu desktop-v* (np. desktop-v0.1.0) buduje instalatory bez scalania do main.
+  push:
+    tags: ["desktop-v*"]
   workflow_dispatch:
     inputs:
       verify:
@@ -33,7 +36,7 @@ jobs:
       - run: npm ci
       - run: npm run desktop:dist:win
       - name: Test aplikacji (tryb lokalny)
-        if: ${{ inputs.verify }}
+        if: ${{ github.event_name == 'push' || inputs.verify }}
         run: |
           npm install --no-save playwright@${{ env.PLAYWRIGHT_VERSION }}
           node scripts/desktop/verify-linux.mjs --app=release/win-unpacked/Omnitoring.exe
@@ -57,7 +60,7 @@ jobs:
       # Na macOS build-mac.mjs używa electron-builder (hdiutil, podpis ad-hoc „-”).
       - run: npm run desktop:dist:mac
       - name: Test aplikacji (tryb lokalny, arm64)
-        if: ${{ inputs.verify }}
+        if: ${{ github.event_name == 'push' || inputs.verify }}
         run: |
           npm install --no-save playwright@${{ env.PLAYWRIGHT_VERSION }}
           node scripts/desktop/verify-linux.mjs --app=release/mac-arm64/Omnitoring.app/Contents/MacOS/Omnitoring
@@ -80,7 +83,7 @@ jobs:
       - run: npm ci
       - run: npm run desktop:dist:linux
       - name: Test aplikacji (tryb lokalny)
-        if: ${{ inputs.verify }}
+        if: ${{ github.event_name == 'push' || inputs.verify }}
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb
           npm install --no-save playwright@${{ env.PLAYWRIGHT_VERSION }}
