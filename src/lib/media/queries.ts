@@ -11,7 +11,14 @@
 import { z } from "zod";
 import { prisma } from "../db";
 import type { Prisma } from "../../generated/prisma/client";
-import { buildSearchWhere, itemScopeWhere, resolveAccessScope, type AccessScope, type Viewer } from "../queries";
+import {
+  buildSearchWhere,
+  domainFilterWhere,
+  itemScopeWhere,
+  resolveAccessScope,
+  type AccessScope,
+  type Viewer,
+} from "../queries";
 import { isStaffRole } from "../roles";
 import { firstParam } from "../search-params";
 
@@ -22,6 +29,8 @@ export type MediaFilters = {
   /** Platforma lub grupa platform ("rss" obejmuje "rss:rp", "rss:dgp"…). */
   platform?: string;
   domainSlug?: string;
+  /** Globalny filtr branż (ciasteczko); `domainSlug` z URL ma pierwszeństwo. */
+  domainSlugs?: string[];
   q?: string;
   phrase?: string;
   from?: Date;
@@ -86,7 +95,8 @@ export function buildMediaWhere(
   const and: Prisma.MonitoringItemWhereInput[] = [mediaScopeWhere(scope, phrases)];
   if (filters.source) and.push({ source: filters.source });
   if (filters.platform) and.push(platformWhere(filters.platform));
-  if (filters.domainSlug) and.push({ domains: { some: { domain: { slug: filters.domainSlug } } } });
+  const domain = domainFilterWhere(filters);
+  if (domain) and.push(domain);
   if (filters.phrase) and.push({ matchedPhrases: { has: filters.phrase } });
   if (filters.q) {
     and.push({

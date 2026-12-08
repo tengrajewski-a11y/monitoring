@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 
@@ -39,16 +39,16 @@ export function Sparkline({
       role="img"
       aria-label={summary}
     >
-      <path d={area} fill="var(--accent)" opacity="0.07" />
+      <path d={area} className="spark-area" />
       <path
         d={line}
         fill="none"
-        stroke="var(--subtle)"
+        className="spark-line"
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx={lx} cy={ly} r="3.25" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
+      <circle cx={lx} cy={ly} r="3.25" className="spark-dot" stroke="var(--surface)" strokeWidth="1.5" />
       {/* Strefy hover (w granicach SVG — nic nie wystaje poza kafel). */}
       {pts.map(([x], i) => {
         const x0 = Math.max(0, x - step / 2);
@@ -72,6 +72,7 @@ export function StatTile({
   trend,
   trendLabels,
   href,
+  color,
   className,
 }: {
   label: string;
@@ -81,13 +82,15 @@ export function StatTile({
   trend?: number[];
   trendLabels?: string[];
   href?: string;
+  /** Kolor serii (wariant „Pełny kolor”: tło kafla, ikona i sparkline). */
+  color?: string;
   className?: string;
 }) {
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
         <p className="text-[0.8125rem] font-medium text-muted">{label}</p>
-        {icon && <span className="text-subtle">{icon}</span>}
+        {icon && <span className="stat-icon text-subtle">{icon}</span>}
       </div>
       <div className="mt-2 flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <p className="tnum text-[1.75rem] font-semibold leading-none tracking-[-0.02em] text-foreground">
@@ -99,16 +102,19 @@ export function StatTile({
     </>
   );
   const classes = clsx(
-    "block rounded-lg border border-border bg-surface p-4 shadow-xs",
+    "stat-tint block rounded-lg border border-border bg-surface p-4 shadow-xs",
     href && "transition-[border-color,box-shadow] duration-150 hover:border-border-strong hover:shadow-sm",
     className,
   );
+  const style = color ? ({ "--s": color } as CSSProperties) : undefined;
   return href ? (
-    <Link href={href} className={classes}>
+    <Link href={href} className={classes} style={style}>
       {body}
     </Link>
   ) : (
-    <div className={classes}>{body}</div>
+    <div className={classes} style={style}>
+      {body}
+    </div>
   );
 }
 

@@ -8,7 +8,8 @@
  */
 import "server-only";
 import { prisma } from "./db";
-import { getRecentEvents, itemScopeWhere, resolveAccessScope, type Viewer } from "./queries";
+import { domainFilterWhere, getRecentEvents, itemScopeWhere, resolveAccessScope, type Viewer } from "./queries";
+import { committeeCodesForDomains } from "./committee-domains";
 import { CHANNEL_ORDER, channelForSource, type ChannelId } from "./channels";
 import type { Prisma } from "../generated/prisma/client";
 
@@ -50,6 +51,8 @@ export type TimelineEntry = {
   id: string;
   channel: ChannelId | string;
   kind: "zmiana" | "posiedzenie";
+  /** Typ zdarzenia (`ItemEvent.type`) — znaczek Nowe / Etap / Status / Historia. */
+  eventType: string | null;
   label: string;
   title: string;
   href: string;
@@ -57,9 +60,21 @@ export type TimelineEntry = {
   domains: { id: string; name: string; color: string; slug: string }[];
 };
 
-export async function getOverview(viewer: Viewer) {
+/**
+ * `domainSlugs` — globalny filtr branż (już przecięty z dziedzinami użytkownika).
+ * Zawęża pozycje, zdarzenia, karty dziedzin i posiedzenia (komisje właściwe
+ * dla branż, `committee-domains.ts`). Nigdy nie poszerza zakresu widoczności.
+ */
+export async function getOverview(viewer: Viewer, domainSlugs: string[] = []) {
   const scope = await resolveAccessScope(viewer);
-  const itemWhere = itemScopeWhere(scope);
+  const domainWhere = domainFilterWhere({ domainSlugs });
+  const itemWhere: Prisma.MonitoringItemWhereInput = domainWhere
+    ? { AND: [itemScopeWhere(scope), domainWhere] }
+    : itemScopeWhere(scope);
+  const committeeCodes = committeeCodesForDomains(domainSlugs);
+  const committeeWhere: Prisma.CommitteeWhereInput = domainSlugs.length
+    ? { active: true, code: { in: committeeCodes } }
+    : { active: true };
   const now = new Date();
   const today = startOfDay(now);
   const trendStart = new Date(today.getTime() - (TREND_DAYS - 1) * DAY);
@@ -96,27 +111,27 @@ export async function getOverview(viewer: Viewer) {
       select: { createdAt: true },
       take: 20_000,
     }),
-    prisma.committeeSitting.count({ where: { committee: { active: true } } }),
-    prisma.committee.count({ where: { active: true } }),
+    prisma.committeeSitting.count({ where: { committee: committeeWhere } }),
+    prisma.committee.count({ where: committeeWhere }),
     prisma.committeeSitting.findMany({
-      where: { committee: { active: true }, date: { gte: new Date(weekStart.getTime() - 7 * 7 * DAY), lt: weekEnd } },
+      where: { committee: committeeWhere, date: { gte: new Date(weekStart.getTime() - 7 * 7 * DAY), lt: weekEnd } },
       select: { date: true },
     }),
     prisma.committeeSitting.findMany({
-      where: { committee: { active: true }, date: { gte: today } },
+      where: { committee: committeeWhere, date: { gte: today } },
       orderBy: { date: "asc" },
       take: 5,
       omit: { transcript: true },
       include: { committee: { select: { name: true, code: true } } },
     }),
     prisma.committeeSitting.findMany({
-      where: { committee: { active: true }, date: { lt: today } },
+      where: { committee: committeeWhere, date: { lt: today } },
       orderBy: { date: "desc" },
       take: 4,
       omit: { transcript: true },
       include: { committee: { select: { name: true, code: true } } },
     }),
-    getRecentEvents(viewer, {}, 10),
+    getRecentEvents(viewer, { domainSlugs }, 10),
     prisma.domain.findMany({
       where: { active: true, ...(scope.all ? {} : { id: { in: scope.domainIds } }) },
       orderBy: { order: "asc" },
@@ -220,6 +235,7 @@ export async function getOverview(viewer: Viewer) {
       id: `e-${e.id}`,
       channel: e.item.source,
       kind: "zmiana" as const,
+      eventType: e.type,
       label: e.label,
       title: e.item.title,
       href: `/monitoring/${e.item.id}`,
@@ -237,6 +253,7 @@ export async function getOverview(viewer: Viewer) {
         id: `s-${s.id}`,
         channel: "KOMISJE" as ChannelId,
         kind: "posiedzenie" as const,
+        eventType: null,
         label: `Posiedzenie nr ${s.number}`,
         title: s.committee.name,
         href: `/komisje/${s.committee.code}`,
@@ -248,11 +265,15 @@ export async function getOverview(viewer: Viewer) {
     .slice(0, 10);
 
   const newByDomain = new Map(domainNew.map((d) => [d.domainId, d._count._all]));
-  const domainCards = domains.map((d) => ({
+  const domainTotals = Object.fromEntries(domains.map((d) => [d.slug, d._count.items]));
+  const domainCards = domains
+    .filter((d) => domainSlugs.length === 0 || domainSlugs.includes(d.slug))
+    .map((d) => ({
     id: d.id,
     slug: d.slug,
     name: d.name,
     color: d.color,
+    icon: d.icon,
     description: d.description,
     total: d._count.items,
     newWeek: newByDomain.get(d.id) ?? 0,
@@ -269,6 +290,8 @@ export async function getOverview(viewer: Viewer) {
     upcoming,
     recentSittings,
     domains: domainCards,
+    domainTotals,
+    filtered: domainSlugs.length > 0,
     lastSync: lastLogs[0]?.startedAt ?? null,
   };
 }
