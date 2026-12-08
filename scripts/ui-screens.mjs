@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+/**
+ * QA wizualne Omnitoring — zrzuty ekranów wszystkich stron (telefon/desktop,
+ * jasny/ciemny) + automatyczne kontrole:
+ *  - błędy konsoli i nieobsłużone wyjątki strony,
+ *  - poziome przewijanie strony (szerokość dokumentu > viewport),
+ *  - widoczność fokusu klawiatury (kilka Tab na stronie głównej),
+ *  - odpowiedzi HTTP ≥ 400 dla dokumentu.
+ *
+ * Wymaga uruchomionej aplikacji (np. `npx next dev -p 3106`) i Playwrighta:
+ *   NODE_PATH=/opt/node22/lib/node_modules node scripts/ui-screens.mjs
+ *
+ * Zmienne: BASE_URL (domyślnie http://localhost:3106), WIDTHS (np. "390,768,1440"),
+ * SCHEMES ("light,dark"), ONLY (fragment nazwy strony), ADMIN_EMAIL/ADMIN_PASSWORD
+ * (domyślnie z .env). Wynik: screenshots/*.png + screenshots/report.json.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const outDir = path.join(root, "screenshots");
+fs.mkdirSync(outDir, { recursive: true });
+
+function readEnv() {
+  const env = {};
+  try {
+    for (const line of fs.readFileSync(path.join(root, ".env"), "utf8").split("\n")) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*"?([^"]*)"?\s*$/);
+      if (m) env[m[1]] = m[2];
+    }
+  } catch {
+    /* brak .env */
+  }
+  return env;
+}
+
+const env = { ...readEnv(), ...process.env };
+const BASE = env.BASE_URL || "http://localhost:3106";
+const EMAIL = env.ADMIN_EMAIL || "admin@trinity-trust.pl";
+const PASSWORD = env.ADMIN_PASSWORD;
+const WIDTHS = (env.WIDTHS || "390,1440").split(",").map(Number);
+const SCHEMES = (env.SCHEMES || "light,dark").split(",");
+const ONLY = env.ONLY || "";
+
+if (!PASSWORD) {
+  console.error("Brak ADMIN_PASSWORD (w .env lub zmiennej środowiskowej).");
+  process.exit(2);
+}
+
+const browser = await chromium.launch();
+const report = [];
+
+async function login(context) {
+  const page = await context.newPage();
+  await page.goto(`${BASE}/login`);
+  await page.fill("#email", EMAIL);
+  await page.fill("#password", PASSWORD);
+  await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 }), page.click("button[type=submit]")]);
+  await page.close();
+}
+
+async function discover(context) {
+  const page = await context.newPage();
+  await page.goto(`${BASE}/monitoring`);
+  const item = await page.locator('a[href^="/monitoring/"]').first().getAttribute("href").catch(() => null);
+  await page.goto(`${BASE}/komisje`);
+  const committee = await page.locator('a[href^="/komisje/"]').first().getAttribute("href").catch(() => null);
+  await page.close();
+  return { item, committee };
+}
+
+const authed = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await login(authed);
+const state = await authed.storageState();
+const { item, committee } = await discover(authed);
+await authed.close();
+
+const PAGES = [
+  ["przeglad", "/"],
+  ["monitoring", "/monitoring"],
+  ["monitoring-filtr", "/monitoring?dziedzina=energetyka-i-klimat"],
+  ...(item ? [["pozycja", item]] : []),
+  ["dziedziny", "/dziedziny"],
+  ["media", "/media"],
+  ["komisje", "/komisje"],
+  ...(committee ? [["komisja", committee]] : []),
+  ["alerty", "/alerty"],
+  ["admin-uzytkownicy", "/panel-admina/uzytkownicy"],
+  ["admin-klienci", "/panel-admina/klienci"],
+  ["admin-dziedziny", "/panel-admina/dziedziny"],
+  ["wkrotce-sejm", "/sejm"],
+  ["nie-znaleziono", "/nie-ma-takiej-strony"],
+  ["login", "/login", { anonymous: true }],
+].filter(([name]) => !ONLY || name.includes(ONLY));
+
+for (const scheme of SCHEMES) {
+  for (const width of WIDTHS) {
+    const height = width < 600 ? 844 : width < 1100 ? 1024 : 900;
+    const context = await browser.newContext({
+      viewport: { width, height },
+      colorScheme: scheme,
+      deviceScaleFactor: width < 600 ? 2 : 1,
+      isMobile: width < 600,
+      hasTouch: width < 600,
+      storageState: state,
+    });
+    const anon = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, isMobile: width < 600 });
+
+    for (const [name, url, opts = {}] of PAGES) {
+      const ctx = opts.anonymous ? anon : context;
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("console", (m) => {
+        if (m.type() === "error") errors.push(m.text().slice(0, 300));
+      });
+      page.on("pageerror", (e) => errors.push(`pageerror: ${String(e).slice(0, 300)}`));
+      const res = await page.goto(`${BASE}${url}`, { waitUntil: "networkidle" }).catch((e) => {
+        errors.push(`goto: ${e}`);
+        return null;
+      });
+      await page.waitForTimeout(250);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const file = path.join(outDir, `${name}-${width}-${scheme}.png`);
+      await page.screenshot({ path: file, fullPage: true });
+
+      let focus = null;
+      if (name === "przeglad" || name === "login") {
+        const samples = [];
+        for (let i = 0; i < 4; i++) {
+          await page.keyboard.press("Tab");
+          samples.push(
+            await page.evaluate(() => {
+              const el = document.activeElement;
+              if (!el || el === document.body) return null;
+              const cs = getComputedStyle(el);
+              const visible =
+                (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) ||
+                (cs.boxShadow && cs.boxShadow !== "none");
+              return { tag: el.tagName, text: (el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 40), visible };
+            }),
+          );
+        }
+        focus = samples;
+        if (samples.some((s) => s && !s.visible)) errors.push("fokus: element bez widocznego wskaźnika");
+      }
+
+      const entry = {
+        page: name,
+        url,
+        width,
+        scheme,
+        status: res?.status() ?? null,
+        horizontalOverflowPx: overflow,
+        consoleErrors: errors,
+        focus,
+        file: path.relative(root, file),
+      };
+      report.push(entry);
+      const flags = [
+        entry.status && entry.status >= 400 && entry.page !== "nie-znaleziono" && entry.page !== "wkrotce-sejm" ? `HTTP ${entry.status}` : null,
+        overflow > 0 ? `poziomy scroll +${overflow}px` : null,
+        errors.length ? `${errors.length} błąd(y) konsoli` : null,
+      ].filter(Boolean);
+      console.log(`${flags.length ? "✗" : "✓"} ${name.padEnd(20)} ${String(width).padStart(4)} ${scheme.padEnd(5)} ${flags.join(", ")}`);
+      for (const e of errors) console.log(`    · ${e}`);
+      await page.close();
+    }
+    await context.close();
+    await anon.close();
+  }
+}
+
+await browser.close();
+fs.writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
+const problems = report.filter((r) => r.horizontalOverflowPx > 0 || r.consoleErrors.length);
+console.log(`\nZrzuty: ${outDir} (${report.length}). Problemy: ${problems.length}.`);
+process.exitCode = problems.length ? 1 : 0;

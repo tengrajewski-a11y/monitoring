@@ -54,7 +54,9 @@ export const config = {
      * Dopasuj wszystkie ścieżki poza:
      * - plikami statycznymi Next.js (_next/static, _next/image)
      * - favicon.ico
+     * - publicznymi zasobami marki (ikony, obraz OG, /brand/*) — potrzebne
+     *   na ekranie logowania, zanim użytkownik ma sesję; nie zawierają danych.
      */
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|opengraph-image.png|brand/).*)",
   ],
 };
