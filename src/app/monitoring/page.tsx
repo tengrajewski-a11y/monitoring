@@ -2,7 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SearchX } from "lucide-react";
-import { getDomains, getItems } from "@/lib/queries";
+import { getItems } from "@/lib/queries";
+import { getDomainFilter } from "@/lib/domain-filter.server";
+import { DomainFilterChips } from "@/components/shell/DomainFilter";
+import { DomainScopeNote } from "@/components/shell/DomainScopeNote";
 import { ItemRow } from "@/components/ItemCard";
 import { FilterBar } from "@/components/FilterBar";
 import { requireUser } from "@/lib/auth";
@@ -23,9 +26,15 @@ export default async function MonitoringPage({
 }) {
   const user = await requireUser();
   // Parametry z URL są niezaufane — niepoprawne wartości enumów są ignorowane (zamiast błędu 500).
-  const filters = parseItemSearchParams(await searchParams);
-  const [domains, items] = await Promise.all([getDomains(user), getItems(user, filters, 100)]);
-  const domain = domains.find((d) => d.slug === filters.domainSlug);
+  const sp = await searchParams;
+  const filters = parseItemSearchParams(sp);
+  // Dziedzina z URL ma pierwszeństwo przed globalnym filtrem branż (ciasteczko).
+  const df = await getDomainFilter(user, filters.domainSlug);
+  const items = await getItems(user, { ...filters, ...df.query }, 100);
+  const domain = df.urlDomain;
+  const withoutDomain = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) if (k !== "dziedzina" && typeof v === "string") withoutDomain.set(k, v);
+  const clearUrlHref = `/monitoring${withoutDomain.size ? `?${withoutDomain}` : ""}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -35,8 +44,11 @@ export default async function MonitoringPage({
         description="Projekty i akty prawne z Sejmu RP, Rządowego Centrum Legislacji i EUR-Lex — klasyfikowane do dziedzin."
       />
 
+      <DomainFilterChips />
+      {domain && <DomainScopeNote urlDomain={domain} clearUrlHref={clearUrlHref} />}
+
       <Suspense>
-        <FilterBar domains={domains} />
+        <FilterBar />
       </Suspense>
 
       <div className="flex flex-col gap-3">
@@ -44,6 +56,7 @@ export default async function MonitoringPage({
           <span className="tnum font-medium text-secondary">{items.length}</span>{" "}
           {pluralizePL(items.length, "pozycja", "pozycje", "pozycji")}
           {filters.q ? ` dla „${filters.q}”` : ""}
+          {df.source === "global" && ` · ${df.selected.map((d) => d.name).join(", ")}`}
         </p>
         {items.length > 0 ? (
           <List>

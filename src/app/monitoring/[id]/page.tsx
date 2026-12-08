@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowUpRight, History } from "lucide-react";
 import { getItemById } from "@/lib/queries";
 import { requireUser } from "@/lib/auth";
 import { StatusBadge, KindLabel, FallbackNotice } from "@/components/badges";
-import { Card, ChannelChip, DomainChip, EmptyState, MetaList, buttonClasses } from "@/components/ui";
+import { Card, ChannelChip, DomainChip, EmptyState, EventTypeBadge, MetaList, buttonClasses } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -107,18 +107,18 @@ export default async function ItemDetailPage({
                     >
                       {i === 0 && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
                     </span>
-                    <div className="min-w-0">
-                      <p className={`text-sm leading-snug ${i === 0 ? "font-semibold text-foreground" : "text-secondary"}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <EventTypeBadge type={event.type} />
+                        {event.date && (
+                          <time dateTime={new Date(event.date).toISOString()} className="tnum text-xs text-muted">
+                            {dateFmt.format(new Date(event.date))}
+                          </time>
+                        )}
+                      </div>
+                      <p className={`mt-1 text-sm leading-snug ${i === 0 ? "font-semibold text-foreground" : "text-secondary"}`}>
                         {event.label}
                       </p>
-                      {event.date && (
-                        <time
-                          dateTime={new Date(event.date).toISOString()}
-                          className="tnum mt-0.5 block text-xs text-muted"
-                        >
-                          {dateFmt.format(new Date(event.date))}
-                        </time>
-                      )}
                     </div>
                   </li>
                 ))}
