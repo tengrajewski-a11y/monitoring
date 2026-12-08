@@ -23,8 +23,8 @@ export function parseTelegramChannels(env: NodeJS.ProcessEnv): TelegramChannelCo
   if (fromEnv.length === 1 && ["-", "off", "0"].includes(fromEnv[0].toLowerCase())) return [];
   return (fromEnv.length > 0 ? fromEnv : TELEGRAM_DEFAULT_CHANNELS)
     .map((entry) => {
-      const [rawName, opt] = entry.split(":").map((s) => s.trim());
-      const channel = rawName.replace(/^@/, "").replace(/^https?:\/\/t\.me\/(s\/)?/, "");
+      const bare = entry.trim().replace(/^https?:\/\/t\.me\/(s\/)?/i, "").replace(/^@/, "");
+      const [channel, opt] = bare.split(":").map((s) => s.trim());
       if (!/^[A-Za-z0-9_]{4,64}$/.test(channel)) return null;
       if (!opt) return { channel, all: false };
       if (opt === "*") return { channel, all: true };

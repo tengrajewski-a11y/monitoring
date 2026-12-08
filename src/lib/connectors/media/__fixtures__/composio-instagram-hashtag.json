@@ -1,0 +1,37 @@
+{
+ "data": {
+  "output": {
+   "found": true,
+   "data": {
+    "posts": [
+     {
+      "id": "3500000000000000001",
+      "shortcode": "DAbCdEf",
+      "url": "https://www.instagram.com/p/DAbCdEf/",
+      "caption": "#energetyka nowa farma wiatrowa na Bałtyku",
+      "username": "baltyk_wind",
+      "displayName": "Bałtyk Wind",
+      "createdUtc": 1796625000,
+      "likes": 0,
+      "comments": 0
+     },
+     {
+      "id": "3500000000000000002",
+      "shortcode": "PRIV",
+      "url": "https://www.instagram.com/p/PRIV/",
+      "caption": "x",
+      "username": "p",
+      "private": true
+     }
+    ],
+    "nextCursor": null
+   }
+  },
+  "provider": "AnyAPI",
+  "items": 2,
+  "replayed": false,
+  "cost_usd": 0.002
+ },
+ "error": null,
+ "successful": true
+}

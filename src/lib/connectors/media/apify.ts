@@ -249,7 +249,7 @@ export function apifyActorPath(actor: string): string {
 
 export function apifyActorId(def: ApifyActorDef, env: NodeJS.ProcessEnv): string {
   const override = env[`APIFY_ACTOR_${def.platform.toUpperCase()}`]?.trim();
-  return override && /^[A-Za-z0-9_.-]+([/~][A-Za-z0-9_.-]+)?$/.test(override) ? override : def.defaultActor;
+  return override && /^[A-Za-z0-9][A-Za-z0-9_.-]*([/~][A-Za-z0-9][A-Za-z0-9_.-]*)?$/.test(override) ? override : def.defaultActor;
 }
 
 /** Limit uruchomień aktorów na przebieg, dzielony równo między platformy (reszta dla pierwszych). */

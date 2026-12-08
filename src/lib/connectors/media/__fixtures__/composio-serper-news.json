@@ -1,0 +1,32 @@
+{
+ "data": {
+  "query": "OZE",
+  "credits": 1,
+  "has_more": false,
+  "articles": [
+   {
+    "title": "Rekordowa produkcja energii z OZE w listopadzie",
+    "link": "https://www.wnp.pl/energetyka/rekordowa-produkcja-oze,1000.html?utm_source=google",
+    "source": "wnp.pl",
+    "date": "3 hours ago",
+    "snippet": "Odnawialne źródła energii wyprodukowały...",
+    "position": 1
+   },
+   {
+    "title": "Ceny prądu w 2027",
+    "link": "https://www.money.pl/gospodarka/ceny-pradu-2027.html",
+    "source": "money.pl",
+    "date": "Dec 5, 2026",
+    "snippet": "Rząd zapowiada...",
+    "position": 2
+   },
+   {
+    "title": "Bez linku",
+    "source": "x"
+   }
+  ]
+ },
+ "error": null,
+ "successful": true,
+ "log_id": "log_fixture_serper"
+}

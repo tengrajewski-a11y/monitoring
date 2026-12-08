@@ -1,0 +1,36 @@
+{
+ "data": {
+  "output": {
+   "found": true,
+   "data": {
+    "posts": [
+     {
+      "id": "7400000000000000001",
+      "url": "https://www.linkedin.com/posts/anna-nowak_ai-act-activity-7400000000000000001-abcd",
+      "text": "AI Act wchodzi w kolejną fazę stosowania. Co to oznacza dla firm w Polsce?",
+      "authorName": "Anna Nowak",
+      "authorUrl": "https://www.linkedin.com/in/anna-nowak",
+      "createdUtc": 1796630400,
+      "commentCount": 4,
+      "reactionCount": 57
+     },
+     {
+      "id": "7400000000000000002",
+      "url": "https://www.linkedin.com/posts/x_y-activity-7400000000000000002",
+      "text": "",
+      "authorName": "Pusty"
+     }
+    ],
+    "nextCursor": "abc"
+   }
+  },
+  "provider": "AnyAPI",
+  "items": 2,
+  "replayed": false,
+  "cost_usd": 0.004,
+  "result_id": "r_1"
+ },
+ "error": null,
+ "successful": true,
+ "log_id": "log_fixture_li"
+}

@@ -1,4 +1,4 @@
-import type { MediaItem, MediaMetrics, MediaSourceType } from "../../types";
+import type { MediaItem, MediaSourceType } from "../../types";
 import { canonicalizeUrl, sha1, urlExternalId } from "./canonical";
 import {
   domainHashtags,
