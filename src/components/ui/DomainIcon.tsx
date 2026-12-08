@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { createElement, type CSSProperties } from "react";
 import clsx from "clsx";
 import {
   HeartPulse,
@@ -59,7 +59,8 @@ export function DomainIcon({
   size?: "xs" | "sm" | "md" | "lg";
   className?: string;
 }) {
-  const Icon = domainIconFor(icon, slug);
+  // createElement — komponent ikony wybierany z mapy (stałej), nie tworzony w renderze.
+  const glyph = createElement(domainIconFor(icon, slug), { size: GLYPH[size], strokeWidth: 1.85 });
   return (
     <span
       aria-hidden="true"
@@ -70,7 +71,7 @@ export function DomainIcon({
         className,
       )}
     >
-      <Icon size={GLYPH[size]} strokeWidth={1.85} />
+      {glyph}
     </span>
   );
 }

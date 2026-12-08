@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Search, SearchX, Sparkle } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getDomains } from "@/lib/queries";
+import { getDomainFilter } from "@/lib/domain-filter.server";
+import { DomainScopeNote } from "@/components/shell/DomainScopeNote";
 import { SEARCH_SOURCES, parseSearchParams, type SearchPageParams } from "@/lib/search/params";
 import { runSearch } from "@/lib/search/service";
 import { DOC_TYPES, DOC_TYPE_LABEL } from "@/lib/search/types";
@@ -46,7 +47,10 @@ function ResultList({ children }: { children: React.ReactNode }) {
 export default async function SzukajPage({ searchParams }: { searchParams: SearchParams }) {
   const user = await requireUser();
   const params = parseSearchParams(await searchParams);
-  const [domains, out] = await Promise.all([getDomains(user), runSearch(user, params)]);
+  // Dziedzina z URL ma pierwszeństwo przed globalnym filtrem branż (ciasteczko).
+  const df = await getDomainFilter(user, params.domainSlug);
+  const domains = df.domains;
+  const out = await runSearch(user, { ...params, domainSlugs: df.query.domainSlugs });
   const domainMap = new Map(domains.map((d) => [d.id, d]));
 
   return (
@@ -64,6 +68,8 @@ export default async function SzukajPage({ searchParams }: { searchParams: Searc
           </>
         }
       />
+
+      <DomainScopeNote urlDomain={df.urlDomain} clearUrlHref={hrefWithTypes({ ...params, domainSlug: undefined }, params.docTypes)} />
 
       <Card as="section" aria-label="Kryteria wyszukiwania">
         <form action="/szukaj" method="get" role="search" className="flex flex-col gap-4">
@@ -103,7 +109,9 @@ export default async function SzukajPage({ searchParams }: { searchParams: Searc
 
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Select name="dziedzina" aria-label="Dziedzina" defaultValue={params.domainSlug ?? ""} wrapperClassName="w-full">
-              <option value="">Wszystkie dziedziny</option>
+              <option value="">
+                {df.selected.length ? `Wg filtra branż (${df.selected.length})` : "Wszystkie dziedziny"}
+              </option>
               {domains.map((d) => (
                 <option key={d.id} value={d.slug}>
                   {d.name}
