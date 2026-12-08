@@ -19,15 +19,15 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#fafaf9",
-          color: "#16130f",
+          background: "#f7f8fb",
+          color: "#0e1120",
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
         }}
       >
-        <title>Błąd aplikacji — Trinity Trust</title>
+        <title>Błąd aplikacji · Omnitoring</title>
         <main style={{ maxWidth: 480, padding: 24, textAlign: "center" }}>
           <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 400 }}>Aplikacja napotkała błąd</h1>
-          <p style={{ color: "#6b6660", fontSize: 14 }}>
+          <p style={{ color: "#5d6478", fontSize: 14 }}>
             Spróbuj ponownie za chwilę. Jeśli problem się powtarza, sprawdź połączenie z bazą danych
             (adres <code>/api/health</code>) lub skontaktuj się z administratorem
             {digest ? ` (kod błędu: ${digest})` : ""}.
@@ -38,9 +38,9 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
             style={{
               marginTop: 12,
               padding: "8px 16px",
-              borderRadius: 6,
+              borderRadius: 10,
               border: 0,
-              background: "#16130f",
+              background: "#4f46e5",
               color: "#fff",
               cursor: "pointer",
             }}

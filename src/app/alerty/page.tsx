@@ -1,12 +1,21 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { BellOff } from "lucide-react";
 import { getDomains, getRecentEvents } from "@/lib/queries";
-import { SourceBadge, StatusBadge } from "@/components/badges";
+import { StatusBadge } from "@/components/badges";
 import { requireUser } from "@/lib/auth";
 import { firstParam } from "@/lib/search-params";
+import { ChannelIcon, DomainChip, EmptyState, FilterChip, PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = { title: "Alerty" };
+
 type SearchParams = Promise<{ dziedzina?: string | string[] }>;
+
+const dayKey = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const timeFmt = new Intl.DateTimeFormat("pl-PL", { hour: "2-digit", minute: "2-digit" });
+const dateFmt = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "short", year: "numeric" });
 
 export default async function AlertyPage({
   searchParams,
@@ -20,89 +29,85 @@ export default async function AlertyPage({
     getRecentEvents(user, { domainSlug: sp.dziedzina || undefined }, 80),
   ]);
 
+  // Grupowanie wg dnia wykrycia zmiany.
+  const groups: { day: string; events: typeof events }[] = [];
+  for (const e of events) {
+    const key = dayKey.format(e.createdAt);
+    const last = groups[groups.length - 1];
+    if (last && last.day === key) last.events.push(e);
+    else groups.push({ day: key, events: [e] });
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted">
-          Alerty
-        </p>
-        <h1 className="mt-2 font-brand text-2xl text-foreground sm:text-3xl">
-          Zmiany i nowe pozycje
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          Chronologiczny zapis nowych pozycji oraz zmian statusu/etapu
-          wykrytych przy kolejnych odświeżeniach danych.
-        </p>
+      <PageHeader
+        eyebrow="Legislacja"
+        title="Alerty"
+        description="Nowe pozycje oraz zmiany statusu i etapu wykryte przy kolejnych odświeżeniach danych — chronologicznie."
+      />
+
+      <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+        <nav aria-label="Filtr dziedziny" className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+          <FilterChip active={!sp.dziedzina} href="/alerty">
+            Wszystkie dziedziny
+          </FilterChip>
+          {domains.map((d) => (
+            <FilterChip key={d.slug} active={sp.dziedzina === d.slug} href={`/alerty?dziedzina=${d.slug}`} color={d.color}>
+              {d.name}
+            </FilterChip>
+          ))}
+        </nav>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Link
-          href="/alerty"
-          className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-            !sp.dziedzina
-              ? "border-foreground bg-foreground text-background"
-              : "border-border text-muted hover:border-foreground/40"
-          }`}
-        >
-          Wszystkie dziedziny
-        </Link>
-        {domains.map((d) => (
-          <Link
-            key={d.slug}
-            href={`/alerty?dziedzina=${d.slug}`}
-            className="rounded-full border px-3 py-1 text-xs font-medium transition-colors"
-            style={
-              sp.dziedzina === d.slug
-                ? { background: d.color, borderColor: d.color, color: "#fff" }
-                : { borderColor: "var(--border)", color: "var(--muted)" }
-            }
-          >
-            {d.name}
-          </Link>
-        ))}
-      </div>
-
-      <ol className="flex flex-col gap-3 border-l border-border pl-4">
-        {events.map((event) => (
-          <li key={event.id} className="rounded-lg border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <SourceBadge source={event.item.source} />
-              <StatusBadge status={event.item.status} />
-              {event.date && (
-                <span className="ml-auto text-xs text-muted">
-                  {new Date(event.date).toLocaleString("pl-PL")}
-                </span>
-              )}
-            </div>
-            <p className="mt-2 text-sm font-medium text-foreground">{event.label}</p>
-            <Link
-              href={`/monitoring/${event.item.id}`}
-              className="mt-1 block text-sm text-muted hover:text-foreground hover:underline"
-            >
-              {event.item.title}
-            </Link>
-            {event.item.domains.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {event.item.domains.map(({ domain }) => (
-                  <span
-                    key={domain.id}
-                    className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.7rem] font-medium"
-                    style={{ borderColor: `${domain.color}40`, color: domain.color, background: `${domain.color}0d` }}
-                  >
-                    {domain.name}
-                  </span>
+      {events.length === 0 ? (
+        <EmptyState
+          icon={<BellOff size={18} aria-hidden="true" />}
+          title="Brak zarejestrowanych zmian"
+          description="Zmiany pojawią się po kolejnym imporcie danych (npm run db:seed lub przycisk „Odśwież dane” na pulpicie)."
+        />
+      ) : (
+        <div className="flex flex-col gap-6">
+          {groups.map((g) => (
+            <section key={g.day} aria-label={g.day}>
+              <h2 className="sticky top-14 z-10 -mx-1 mb-2 bg-background/90 px-1 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted backdrop-blur first-letter:uppercase lg:top-0">
+                {g.day}
+              </h2>
+              <ol className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
+                {g.events.map((event) => (
+                  <li key={event.id} className="border-b border-border last:border-0">
+                    <Link
+                      href={`/monitoring/${event.item.id}`}
+                      className="group flex gap-3 px-4 py-3.5 transition-colors hover:bg-sunken/70 focus-visible:outline-offset-[-2px] sm:px-5"
+                    >
+                      <ChannelIcon channel={event.item.source} size="md" className="mt-0.5" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                          <p className="text-[0.8125rem] font-medium text-accent-text">{event.label}</p>
+                          <time dateTime={event.createdAt.toISOString()} className="tnum text-xs text-muted">
+                            {timeFmt.format(event.createdAt)}
+                          </time>
+                        </div>
+                        <p className="mt-0.5 text-sm leading-snug text-foreground group-hover:underline group-hover:decoration-border-strong group-hover:underline-offset-2">
+                          {event.item.title}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <StatusBadge status={event.item.status} />
+                          {event.item.domains.map(({ domain }) => (
+                            <DomainChip key={domain.id} name={domain.name} color={domain.color} size="xs" />
+                          ))}
+                          {event.date && (
+                            <span className="tnum text-xs text-muted">· data zdarzenia {dateFmt.format(event.date)}</span>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  </li>
                 ))}
-              </div>
-            )}
-          </li>
-        ))}
-        {events.length === 0 && (
-          <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted">
-            Brak zarejestrowanych zmian — uruchom import (`npm run db:seed` lub
-            przycisk „Odśwież dane”).
-          </p>
-        )}
-      </ol>
+              </ol>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -32,7 +32,7 @@ export function Constellation({ channels, total }: { channels: ChannelStat[]; to
     const mx = (x + ex) / 2 - Math.sin(a) * 14;
     const my = (y + ey) / 2 + Math.cos(a) * 14;
     const cos = Math.cos(a);
-    const anchor = cos > 0.2 ? "start" : cos < -0.2 ? "end" : "middle";
+    const anchor: "start" | "end" | "middle" = cos > 0.2 ? "start" : cos < -0.2 ? "end" : "middle";
     const lx = x + (anchor === "start" ? 11 : anchor === "end" ? -11 : 0);
     const ly = anchor === "middle" ? y + (Math.sin(a) > 0 ? 22 : -14) : y + 4;
     return { ...c, ch: CHANNELS[c.id], x, y, d: `M${x.toFixed(1)} ${y.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`, anchor, lx, ly, i };

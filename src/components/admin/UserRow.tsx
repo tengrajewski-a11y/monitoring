@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { toggleUserActive, updateUserRole } from "@/app/panel-admina/uzytkownicy/actions";
+import { Td, Tr } from "../ui/List";
+import { Select } from "../ui/Input";
+import { buttonClasses } from "../ui/Button";
+import { StatusToggle } from "./StatusToggle";
 
 type ClientOption = { id: string; name: string };
 
@@ -18,61 +22,46 @@ export function UserRow({ user, clients }: { user: UserRowData; clients: ClientO
   const [role, setRole] = useState(user.role);
 
   return (
-    <tr className="border-b border-border last:border-0">
-      <td className="py-3 pr-4">
+    <Tr>
+      <Td className="min-w-[180px]">
         <p className="text-sm font-medium text-foreground">{user.name || "—"}</p>
         <p className="text-xs text-muted">{user.email}</p>
-      </td>
-      <td className="py-3 pr-4">
+      </Td>
+      <Td className="min-w-[260px]">
         <form action={updateUserRole} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="id" value={user.id} />
-          <select
+          <Select
+            size="sm"
             name="role"
+            aria-label={`Rola: ${user.email}`}
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            className="rounded-md border border-border bg-background px-2 py-1 text-xs"
           >
             <option value="AGENCY">Zespół agencji</option>
             <option value="ADMIN">Administrator</option>
             <option value="CLIENT">Klient</option>
-          </select>
+          </Select>
           {role === "CLIENT" && (
-            <select
-              name="clientId"
-              defaultValue={user.clientId ?? ""}
-              className="rounded-md border border-border bg-background px-2 py-1 text-xs"
-            >
+            <Select size="sm" name="clientId" aria-label={`Klient: ${user.email}`} defaultValue={user.clientId ?? ""}>
               <option value="">— klient —</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
-          <button
-            type="submit"
-            className="rounded-md border border-border px-2 py-1 text-xs font-medium text-muted hover:border-foreground/40 hover:text-foreground"
-          >
+          <button type="submit" className={buttonClasses({ variant: "secondary", size: "sm" })}>
             Zapisz
           </button>
         </form>
-      </td>
-      <td className="py-3 text-right">
+      </Td>
+      <Td className="text-right">
         <form action={toggleUserActive}>
           <input type="hidden" name="id" value={user.id} />
-          <button
-            type="submit"
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-              user.active
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-zinc-200 bg-zinc-100 text-zinc-600"
-            }`}
-          >
-            {user.active ? "Aktywny" : "Wyłączony"}
-          </button>
+          <StatusToggle active={user.active} onLabel="Aktywny" offLabel="Wyłączony" />
         </form>
-      </td>
-    </tr>
+      </Td>
+    </Tr>
   );
 }

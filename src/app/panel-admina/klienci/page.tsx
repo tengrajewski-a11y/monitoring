@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { CreateClientForm } from "@/components/admin/CreateClientForm";
 import { ClientCard } from "@/components/admin/ClientCard";
+import { EmptyState } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function KlienciPage() {
     <div className="flex flex-col gap-6">
       <CreateClientForm />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {clients.map((client) => (
           <ClientCard
             key={client.id}
@@ -35,9 +36,7 @@ export default async function KlienciPage() {
           />
         ))}
         {clients.length === 0 && (
-          <p className="col-span-full rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted">
-            Brak klientów — dodaj pierwszego powyżej.
-          </p>
+          <EmptyState className="col-span-full" title="Brak klientów" description="Dodaj pierwszego klienta powyżej." />
         )}
       </div>
     </div>
