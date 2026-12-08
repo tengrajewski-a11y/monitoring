@@ -10,6 +10,7 @@
  */
 import { ingestAll } from "./ingest";
 import { INGEST_LOCK_KEY, withAdvisoryLock } from "./ingest-lock";
+import { ingestSejmRecords, type SejmIngestSummary } from "./sejm/ingest";
 
 export type IngestTrigger = "interval" | "api" | "cron" | "manual";
 
@@ -19,6 +20,8 @@ export type IngestionSummary = {
   finishedAt: string;
   durationMs: number;
   legislation: Awaited<ReturnType<typeof ingestAll>>;
+  /** Stenogramy Sejmu, posłowie, składy i zapisy komisji (ekspert S); null = błąd (szczegóły w IngestionLog). */
+  sejmRecords?: SejmIngestSummary | null;
 };
 
 export type IngestionRun = { status: "ran"; summary: IngestionSummary } | { status: "busy" };
@@ -32,6 +35,17 @@ export async function runScheduledIngestion(
 
     // 1) Monitoring legislacyjny (Sejm, RCL, EUR-Lex) + komisje sejmowe.
     const legislation = await ingestAll();
+
+    // ─── SEJM: stenogramy, posiedzenia i ludzie (ekspert S) ─────────────────
+    // Inkrementalnie (14 dni wstecz; dni już kompletne są pomijane). Własna
+    // blokada doradcza i własny wpis w IngestionLog (connector "sejm-records").
+    // Błąd nie przerywa reszty importu. Pierwszy, pełny import (60 dni):
+    // `npx tsx scripts/ingest-sejm.ts`.
+    const sejmRecords = await ingestSejmRecords({ sinceDays: 14 }).catch((err) => {
+      console.error("[scheduler] Import Sejmu nie powiódł się:", err instanceof Error ? err.message : err);
+      return null;
+    });
+    // ─────────────────────────────────────────────────────────────────────────
 
     // ─── HOOK: MONITORING MEDIÓW ─────────────────────────────────────────────
     // Tu lead dopina import mediów (budowany osobno w src/lib/media/**), np.:
@@ -47,6 +61,7 @@ export async function runScheduledIngestion(
       finishedAt: new Date(finished).toISOString(),
       durationMs: finished - started,
       legislation,
+      sejmRecords,
     } satisfies IngestionSummary;
   });
 
