@@ -11,6 +11,8 @@ const LINKS = [
   { href: "/", label: "Pulpit" },
   { href: "/monitoring", label: "Monitoring" },
   { href: "/komisje", label: "Komisje" },
+  { href: "/sejm", label: "Sejm" },
+  { href: "/ludzie", label: "Ludzie" },
   { href: "/alerty", label: "Alerty" },
   { href: "/dziedziny", label: "Dziedziny" },
   { href: "/media", label: "Media" },

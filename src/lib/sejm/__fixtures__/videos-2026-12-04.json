@@ -1,0 +1,33 @@
+[
+ {
+  "endDateTime": "2026-12-04T16:30:00",
+  "otherVideoLinks": [
+   "https://sejm.c.blueonline.tv/stream/ENC30/A7E76CB65B29FA91C1258EB4003D2B38/playlist.m3u8?start=1796367600000&stop=1796398200000",
+   "https://sejm.c.blueonline.tv/stream/ENC31/A7E76CB65B29FA91C1258EB4003D2B38/playlist.m3u8?start=1796367600000&stop=1796398200000",
+   "https://sejm.c.blueonline.tv/stream/ENC32/A7E76CB65B29FA91C1258EB4003D2B38/playlist.m3u8?start=1796367600000&stop=1796398200000"
+  ],
+  "playerLink": "https://sejm.gov.pl/Sejm10.nsf/transmisje_arch.xsp?unid=A7E76CB65B29FA91C1258EB4003D2B38",
+  "playerLinkIFrame": "https://sejm.gov.pl/Sejm10.nsf/VideoFrame.xsp/A7E76CB65B29FA91C1258EB4003D2B38",
+  "room": "Sala Posiedzeń",
+  "startDateTime": "2026-12-04T08:00:00",
+  "title": "71. posiedzenie Sejmu X kadencji",
+  "transcribe": false,
+  "type": "posiedzenie",
+  "unid": "A7E76CB65B29FA91C1258EB4003D2B38",
+  "videoLink": "https://sejm.c.blueonline.tv/stream/ENC01/A7E76CB65B29FA91C1258EB4003D2B38/playlist.m3u8?start=1796367600000&stop=1796398200000"
+ },
+ {
+  "committee": "OSZ",
+  "description": "Pierwsze czytanie poselskiego projektu ustawy o  zmianie ustawy o ochronie przyrody (druk nr 3174)<br/>– uzasadnia poseł Bartosz Romowicz.",
+  "endDateTime": "2026-12-04T08:49:19",
+  "playerLink": "https://sejm.gov.pl/Sejm10.nsf/transmisje_arch.xsp?unid=4581798CC0CFABB8C1258EBF00525141",
+  "playerLinkIFrame": "https://sejm.gov.pl/Sejm10.nsf/VideoFrame.xsp/4581798CC0CFABB8C1258EBF00525141",
+  "room": "sala im. Henryka Wujca (nr 111, bud. U)",
+  "startDateTime": "2026-12-04T08:04:55",
+  "title": "Komisja Ochrony Środowiska, Zasobów Naturalnych i Leśnictwa (OSZ)",
+  "transcribe": false,
+  "type": "komisja",
+  "unid": "4581798CC0CFABB8C1258EBF00525141",
+  "videoLink": "https://sejm.c.blueonline.tv/stream/ENC24/4581798CC0CFABB8C1258EBF00525141/playlist.m3u8?start=1796367895000&stop=1796370559000"
+ }
+]

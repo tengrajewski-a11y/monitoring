@@ -26,8 +26,9 @@
  */
 import { itemsAdapter } from "./items";
 import { sittingsAdapter, transcriptsAdapter } from "./sittings";
+import { statementsAdapter } from "./statements";
 import type { SearchAdapter } from "./types";
 
 export type { SearchAdapter } from "./types";
 
-export const SEARCH_ADAPTERS: SearchAdapter[] = [itemsAdapter, sittingsAdapter, transcriptsAdapter];
+export const SEARCH_ADAPTERS: SearchAdapter[] = [itemsAdapter, sittingsAdapter, transcriptsAdapter, statementsAdapter];

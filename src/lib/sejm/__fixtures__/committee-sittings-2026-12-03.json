@@ -1,0 +1,60 @@
+[
+ {
+  "agenda": "<div class=\"agenda-indent-0\">Rozpatrzenie Informacji na temat roli seniorów dla wolontariatu</div>\n<div class=\"agenda-indent-0\">– przedstawiają: Ministra Rodziny, Pracy i Polityki Społecznej oraz Pełnomocnik Rządu do spraw Polityki Senioralnej.</div>",
+  "closed": false,
+  "code": "ENM05S",
+  "date": "2026-12-03",
+  "endDateTime": "2026-12-03T09:28:01",
+  "num": 26,
+  "remote": false,
+  "room": "sala konferencyjna im. Jacka Kuronia (bud. F)",
+  "startDateTime": "2026-12-03T08:15:10",
+  "status": "FINISHED",
+  "video": [
+   {
+    "committee": "ENM",
+    "description": "Rozpatrzenie Informacji na temat roli seniorów dla wolontariatu<br/>– przedstawiają: Ministra Rodziny, Pracy i Polityki Społecznej oraz Pełnomocnik Rządu do spraw Polityki Senioralnej.",
+    "endDateTime": "2026-12-03T09:28:01",
+    "playerLink": "https://sejm.gov.pl/Sejm10.nsf/transmisje_arch.xsp?unid=B00640A6B76E51BDC1258EB900475A79",
+    "playerLinkIFrame": "https://sejm.gov.pl/Sejm10.nsf/VideoFrame.xsp/B00640A6B76E51BDC1258EB900475A79",
+    "room": "sala konferencyjna im. Jacka Kuronia (bud. F)",
+    "startDateTime": "2026-12-03T08:15:10",
+    "subcommittee": "ENM05S",
+    "title": "Podkomisja stała do spraw współpracy z organizacjami pozarządowymi, samorządowymi i związkami zawodowymi (ENM) ",
+    "transcribe": false,
+    "type": "podkomisja",
+    "unid": "B00640A6B76E51BDC1258EB900475A79",
+    "videoLink": "https://sejm.c.blueonline.tv/stream/ENC16/B00640A6B76E51BDC1258EB900475A79/playlist.m3u8?start=1796282110000&stop=1796286481000"
+   }
+  ]
+ },
+ {
+  "agenda": "<div class=\"agenda-indent-0\">Pierwsze czytanie poselskiego projektu ustawy o zmianie ustawy o zasadach zarządzania mieniem państwowym (druk nr 3125)</div>\n<div class=\"agenda-indent-0\">− uzasadnia poseł Ryszard Petru.</div>",
+  "closed": false,
+  "code": "ESK",
+  "comments": "Nastąpiła zmiana godziny i porządku posiedzenia",
+  "date": "2026-12-03",
+  "endDateTime": "2026-12-03T10:44:05",
+  "num": 146,
+  "remote": false,
+  "room": "sala im. Olgi Krzyżanowskiej (nr 412, bud. U)",
+  "startDateTime": "2026-12-03T09:22:27",
+  "status": "FINISHED",
+  "video": [
+   {
+    "committee": "ESK",
+    "description": "Pierwsze czytanie poselskiego projektu ustawy o zmianie ustawy o zasadach zarządzania mieniem państwowym (druk nr 3125)<br/>− uzasadnia poseł Ryszard Petru.",
+    "endDateTime": "2026-12-03T10:44:05",
+    "playerLink": "https://sejm.gov.pl/Sejm10.nsf/transmisje_arch.xsp?unid=D534EF1EE6B3391AC1258EB9003A3B7F",
+    "playerLinkIFrame": "https://sejm.gov.pl/Sejm10.nsf/VideoFrame.xsp/D534EF1EE6B3391AC1258EB9003A3B7F",
+    "room": "sala im. Olgi Krzyżanowskiej (nr 412, bud. U)",
+    "startDateTime": "2026-12-03T09:22:27",
+    "title": "Komisja do Spraw Energii, Klimatu i Aktywów Państwowych (ESK)",
+    "transcribe": false,
+    "type": "komisja",
+    "unid": "D534EF1EE6B3391AC1258EB9003A3B7F",
+    "videoLink": "https://sejm.c.blueonline.tv/stream/ENC21/D534EF1EE6B3391AC1258EB9003A3B7F/playlist.m3u8?start=1796286147000&stop=1796291045000"
+   }
+  ]
+ }
+]

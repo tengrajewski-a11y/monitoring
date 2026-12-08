@@ -1,0 +1,72 @@
+{
+ "date": "2026-12-04",
+ "proceedingNum": 71,
+ "statements": [
+  {
+   "endDateTime": "2026-12-04T16:31:00",
+   "function": "",
+   "memberID": 0,
+   "name": "Marszałek",
+   "num": 0,
+   "rapporteur": false,
+   "secretary": false,
+   "startDateTime": "2026-12-04T08:01:00",
+   "unspoken": false
+  },
+  {
+   "endDateTime": "1970-10-21T08:16:40",
+   "function": "Sekretarz Poseł",
+   "memberID": 259,
+   "name": "Jacek Niedźwiedzki",
+   "num": 1,
+   "rapporteur": false,
+   "secretary": true,
+   "startDateTime": "2026-12-04T08:02:13",
+   "unspoken": false
+  },
+  {
+   "endDateTime": "2026-12-04T08:18:00",
+   "function": "Poseł",
+   "memberID": 95,
+   "name": "Anna Gembicka",
+   "num": 2,
+   "rapporteur": false,
+   "secretary": false,
+   "startDateTime": "2026-12-04T08:03:30",
+   "unspoken": false
+  },
+  {
+   "endDateTime": "2026-12-04T08:25:05",
+   "function": "Poseł",
+   "memberID": 229,
+   "name": "Mirosław Maliszewski",
+   "num": 3,
+   "rapporteur": true,
+   "secretary": false,
+   "startDateTime": "2026-12-04T08:18:11",
+   "unspoken": false
+  },
+  {
+   "endDateTime": "2026-12-04T08:31:11",
+   "function": "Poseł",
+   "memberID": 173,
+   "name": "Zbigniew Konwiński",
+   "num": 4,
+   "rapporteur": false,
+   "secretary": false,
+   "startDateTime": "2026-12-04T08:25:37",
+   "unspoken": false
+  },
+  {
+   "endDateTime": "2026-12-04T08:36:30",
+   "function": "Poseł",
+   "memberID": 50,
+   "name": "Krzysztof Ciecióra",
+   "num": 5,
+   "rapporteur": false,
+   "secretary": false,
+   "startDateTime": "2026-12-04T08:31:17",
+   "unspoken": false
+  }
+ ]
+}

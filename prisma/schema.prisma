@@ -189,6 +189,8 @@ model IngestionLog {
   itemsNew    Int        @default(0)
   itemsUpdated Int       @default(0)
   errorMessage String?
+  /// Podrodzaj importu w ramach źródła, np. "sejm-records" (stenogramy, posłowie); null = import legislacyjny
+  connector    String?
 
   @@index([startedAt])
   @@index([source, startedAt])
@@ -211,6 +213,7 @@ model Committee {
   createdAt   DateTime @default(now())
 
   sittings CommitteeSitting[]
+  members  CommitteeMember[]
 }
 
 /// Posiedzenie komisji — "relacja z komisji"
@@ -226,8 +229,202 @@ model CommitteeSitting {
   isFallback   Boolean   @default(false)
   createdAt    DateTime  @default(now())
 
+  // --- Oficjalny zapis przebiegu posiedzenia (API Sejmu, ekspert S) ---------
+  // Uzupełniane przez src/lib/sejm/ingest.ts. Nie zmieniają znaczenia pól
+  // powyżej: `transcript` pozostaje transkrypcją agencji (ręczną / Whisper),
+  // używaną jako zapasowa, gdy oficjalnego zapisu jeszcze nie ma.
+  /// Godziny rozpoczęcia/zakończenia wg API Sejmu
+  startTime       DateTime?
+  endTime         DateTime?
+  /// Status posiedzenia w API (np. FINISHED), posiedzenie zamknięte (niejawne)
+  status          String?
+  closed          Boolean   @default(false)
+  room            String?
+  /// Link do odtwarzacza transmisji/nagrania na sejm.gov.pl
+  videoUrl        String?
+  /// Oficjalny zapis przebiegu posiedzenia (tekst oczyszczony z HTML)
+  recordText      String?
+  /// Adres źródłowy zapisu (HTML w API Sejmu) oraz PDF
+  recordUrl       String?
+  recordPdfUrl    String?
+  /// Kiedy pobrano zapis / kiedy ostatnio sprawdzano jego dostępność
+  recordFetchedAt DateTime?
+  recordCheckedAt DateTime?
+
+  statements Statement[]
+
   @@unique([committeeId, number])
   @@index([date])
+  @@index([recordFetchedAt])
+}
+
+/// Członkostwo posła w komisji (stan bieżący wg API Sejmu)
+model CommitteeMember {
+  id          String    @id @default(cuid())
+  committeeId String
+  committee   Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  mpId        String
+  mp          Mp        @relation(fields: [mpId], references: [id], onDelete: Cascade)
+  /// np. "przewodniczący", "zastępca przewodniczącego"; null = członek
+  function    String?
+  /// Klub posła w momencie pobrania składu komisji
+  club        String?
+  joinDate    DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([committeeId, mpId])
+  @@index([mpId])
+}
+
+// --- Sejm: posłowie, kluby, posiedzenia plenarne, wypowiedzi (ekspert S) -----
+
+/// Klub / koło poselskie
+model Club {
+  id           String   @id @default(cuid())
+  term         Int
+  /// Identyfikator w API Sejmu, np. "KO", "PiS", "niez."
+  code         String
+  name         String
+  email        String?
+  phone        String?
+  fax          String?
+  membersCount Int?
+  updatedAt    DateTime @updatedAt
+
+  @@unique([term, code])
+}
+
+/// Poseł na Sejm RP (dane publiczne z API Sejmu, w tym oficjalny e-mail)
+model Mp {
+  id            String   @id @default(cuid())
+  term          Int
+  /// Numer legitymacji poselskiej = `id` / `memberID` w API Sejmu
+  sejmId        Int
+  firstName     String
+  lastName      String
+  firstLastName String
+  lastFirstName String
+  genitiveName  String?
+  /// Kod klubu w API (bieżący), np. "KO"
+  club          String?
+  districtNum   Int?
+  districtName  String?
+  voivodeship   String?
+  email         String?
+  active        Boolean  @default(true)
+  inactiveCause String?
+  profession    String?
+  numberOfVotes Int?
+  photoUrl      String?
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+
+  committees CommitteeMember[]
+  statements Statement[]
+
+  @@unique([term, sejmId])
+  @@index([club])
+  @@index([lastName])
+}
+
+/// Posiedzenie plenarne Sejmu (może trwać kilka dni)
+model PlenarySitting {
+  id         String     @id @default(cuid())
+  term       Int
+  number     Int
+  title      String
+  /// Dni posiedzenia (YYYY-MM-DD jako daty o północy UTC)
+  dates      DateTime[]
+  firstDate  DateTime?
+  agendaText String?
+  current    Boolean    @default(false)
+  updatedAt  DateTime   @updatedAt
+  createdAt  DateTime   @default(now())
+
+  days PlenaryDay[]
+
+  @@unique([term, number])
+  @@index([firstDate])
+}
+
+/// Dzień posiedzenia plenarnego — jednostka stenogramu w API Sejmu
+model PlenaryDay {
+  id               String         @id @default(cuid())
+  sittingId        String
+  sitting          PlenarySitting @relation(fields: [sittingId], references: [id], onDelete: Cascade)
+  /// Data dnia obrad (północ UTC)
+  date             DateTime
+  /// Liczba wypowiedzi na liście w API przy ostatnim sprawdzeniu
+  statementsCount  Int            @default(0)
+  transcriptPdfUrl String?
+  /// Transmisja posiedzenia (odtwarzacz sejm.gov.pl) i strumień HLS
+  videoUrl         String?
+  videoStreamUrl   String?
+  checkedAt        DateTime?
+  updatedAt        DateTime       @updatedAt
+
+  statements Statement[]
+
+  @@unique([sittingId, date])
+  @@index([date])
+}
+
+enum StatementSource {
+  PLENARY
+  COMMITTEE
+}
+
+/// Pojedyncza wypowiedź (stenogram posiedzenia plenarnego lub fragment
+/// oficjalnego zapisu posiedzenia komisji). Jednostka wyszukiwania i indeksu AI
+/// (refType "statement", refId = id).
+model Statement {
+  id                 String                   @id @default(cuid())
+  /// Rosnący numer porządkowy — kursor dla inkrementalnego indeksowania
+  seq                Int                      @unique @default(autoincrement())
+  source             StatementSource
+  term               Int
+  plenaryDayId       String?
+  plenaryDay         PlenaryDay?              @relation(fields: [plenaryDayId], references: [id], onDelete: Cascade)
+  committeeSittingId String?
+  committeeSitting   CommitteeSitting?        @relation(fields: [committeeSittingId], references: [id], onDelete: Cascade)
+  /// Numer wypowiedzi w obrębie dnia (plenarne) lub kolejność w zapisie (komisje)
+  num                Int
+  /// Data wypowiedzi (dzień posiedzenia) — do filtrów
+  date               DateTime
+  speakerName        String
+  /// Funkcja mówcy, np. "Poseł", "Minister Rozwoju i Technologii"
+  speakerFunction    String?
+  /// Kod klubu (dla posłów; w plenarnych — klub bieżący posła)
+  club               String?
+  mpId               String?
+  mp                 Mp?                      @relation(fields: [mpId], references: [id], onDelete: SetNull)
+  rapporteur         Boolean                  @default(false)
+  secretary          Boolean                  @default(false)
+  unspoken           Boolean                  @default(false)
+  startTime          DateTime?
+  endTime            DateTime?
+  /// Punkt porządku dziennego, którego dotyczy wypowiedź
+  agendaItem         String?
+  /// Treść (czysty tekst, akapity rozdzielone "\n\n"); null = jeszcze nie pobrano
+  text               String?
+  textLength         Int                      @default(0)
+  /// Źródło: HTML wypowiedzi w API Sejmu (plenarne) / zapis komisji
+  url                String
+  /// Fragment nagrania (HLS) odpowiadający wypowiedzi, jeśli da się go wyznaczyć
+  videoUrl           String?
+  /// Wektor pełnotekstowy (to_tsvector('simple', tekst bez polskich znaków))
+  searchVector       Unsupported("tsvector")?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  @@unique([plenaryDayId, num])
+  @@unique([committeeSittingId, num])
+  @@index([date])
+  @@index([mpId, date])
+  @@index([club, date])
+  @@index([source, date])
+  @@index([updatedAt])
+  @@index([searchVector], type: Gin)
 }
 
 // --- Inteligencja: wyszukiwanie kontekstowe (ekspert E) ---------------------
