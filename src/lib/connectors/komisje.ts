@@ -145,8 +145,11 @@ export async function fetchKomisje(): Promise<KomisjeResult> {
   const months = envInt("COMMITTEE_SITTINGS_MONTHS", 3);
   try {
     const term = await resolveSejmTerm();
+    // API Sejmu bywa chwilowo przeciążone (HTTP 503) — więcej ponowień z dłuższym odstępem.
     const rawCommittees = await fetchJson<RawCommittee[]>(`${API_BASE}/sejm/term${term}/committees`, {
       timeoutMs: 20_000,
+      retries: 4,
+      backoffMs: 2_000,
     });
     if (!Array.isArray(rawCommittees)) throw new Error("Nieoczekiwany format listy komisji (oczekiwano tablicy)");
     const committees = rawCommittees
