@@ -34,7 +34,7 @@ agencji public affairs, z podziałem na dziedziny.
    uruchom:
    ```bash
    npm install
-   npm run db:push    # tworzy tabele w bazie
+   npm run db:migrate # tworzy/aktualizuje tabele (migracje)
    npm run db:seed    # wypełnia dziedziny, przykładowe dane i konto administratora
    ```
    `db:seed` wypisze w konsoli e-mail i hasło startowego konta administratora
@@ -97,7 +97,7 @@ tę aplikację w home.pl. Poniższa instrukcja dotyczy VPS Linux (Ubuntu
 6. **Zainstaluj, zbuduj i uruchom:**
    ```bash
    npm ci
-   npm run db:push
+   npm run db:migrate
    npm run db:seed    # zapisz wypisany e-mail/hasło administratora
    npm run build
    pm2 start ecosystem.config.js
@@ -240,7 +240,7 @@ przy okazji wdrożenia na Vercel (patrz sekcja wyżej), albo dowolnej innej
 ```bash
 cp .env.example .env   # i wklej tam swój DATABASE_URL oraz AUTH_SECRET
 npm install
-npm run db:push         # tworzy tabele w bazie
+npm run db:migrate      # tworzy/aktualizuje tabele (migracje)
 npm run db:seed          # seeduje dziedziny, dane przykładowe i konto administratora
 npm run dev
 ```
