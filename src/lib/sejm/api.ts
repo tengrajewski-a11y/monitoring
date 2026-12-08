@@ -30,6 +30,25 @@ export class SejmHttpError extends Error {
   }
 }
 
+/**
+ * Zapora aplikacyjna przed API Sejmu potrafi odrzucić zapytanie stroną HTML
+ * „Request Rejected” z kodem HTTP 200 (obserwowane dla list /MP, /committees,
+ * /proceedings, gdy pojedyncze rekordy działają). Ponawianie niewiele daje —
+ * wywołujący przechodzi wtedy na pobieranie rekord po rekordzie.
+ */
+export class SejmRejectedError extends Error {
+  constructor(readonly url: string) {
+    super(`API Sejmu odrzuciło zapytanie (zapora „Request Rejected”) dla ${url}`);
+    this.name = "SejmRejectedError";
+  }
+}
+
+/** Czy treść to strona odrzucenia zapory (zamiast danych)? */
+export function isRejectionPage(body: string): boolean {
+  const head = body.slice(0, 600);
+  return /<title>\s*Request Rejected\s*<\/title>/i.test(head) || /The requested URL was rejected/i.test(head);
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function createSejmClient(options: SejmClientOptions = {}) {
@@ -74,13 +93,21 @@ export function createSejmClient(options: SejmClientOptions = {}) {
     const url = path.startsWith("http") ? path : `${SEJM_API_BASE}/sejm/term${term}${path}`;
     const res = await request(url, "application/json");
     if (!res) return null;
-    return (await res.json()) as T;
+    const body = await res.text();
+    const trimmed = body.trimStart();
+    if (isRejectionPage(trimmed)) throw new SejmRejectedError(url);
+    if (trimmed.startsWith("<")) throw new SejmHttpError(`Odpowiedź HTML zamiast JSON dla ${url}`, res.status, url);
+    if (trimmed === "") return null;
+    return JSON.parse(trimmed) as T;
   }
 
   async function getText(url: string): Promise<string | null> {
     const res = await request(url, "text/html");
     if (!res) return null;
-    return res.text();
+    const body = await res.text();
+    // Strona odrzucenia zapory nie może trafić do bazy jako treść wypowiedzi/zapisu.
+    if (isRejectionPage(body)) throw new SejmRejectedError(url);
+    return body;
   }
 
   return {

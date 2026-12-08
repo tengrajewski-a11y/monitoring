@@ -38,13 +38,15 @@ export async function resolveIngestWindow(
   if (opts.full) return { mode: "full" };
   const refreshMs = envInt("INGEST_FULL_REFRESH_HOURS", 24) * 3_600_000;
   const [lastSuccess, lastFull] = await Promise.all([
+    // connector: null — tylko import legislacyjny (SEJM ma też wpisy "sejm-records"/"sejm-people"/"komisje",
+    // które nie mogą przesuwać okna przyrostowego procesów legislacyjnych).
     prisma.ingestionLog.findFirst({
-      where: { source, status: "success" },
+      where: { source, status: "success", connector: null },
       orderBy: { startedAt: "desc" },
       select: { startedAt: true },
     }),
     prisma.ingestionLog.findFirst({
-      where: { source, status: "success", mode: "full" },
+      where: { source, status: "success", mode: "full", connector: null },
       orderBy: { startedAt: "desc" },
       select: { startedAt: true },
     }),
@@ -246,11 +248,41 @@ export async function ingestAll(opts: IngestOptions = {}) {
   return { results, komisje };
 }
 
+/** Wpis w IngestionLog dla importu komisji (widoczny na /panel-admina/stan-danych). */
+async function logKomisje(startedAt: Date, status: string, committees: number, sittings: number, errorMessage?: string) {
+  await prisma.ingestionLog.create({
+    data: {
+      source: "SEJM",
+      connector: "komisje",
+      startedAt,
+      finishedAt: new Date(),
+      status,
+      itemsFound: committees,
+      itemsNew: sittings,
+      errorMessage: errorMessage ?? null,
+    },
+  });
+}
+
 export async function ingestKomisje() {
-  const result = await fetchKomisje();
+  const startedAt = new Date();
+  // Prawdziwe komisje z bazy (np. z importu posłów i składów) — zapas, gdy API odrzuci listę komisji.
+  const known = await prisma.committee.findMany({ where: { isFallback: false } });
+  const result = await fetchKomisje({
+    knownCommittees: known.map((c) => ({
+      code: c.code,
+      name: c.name,
+      nameGenitive: c.nameGenitive ?? undefined,
+      type: c.type ?? undefined,
+      scope: c.scope ?? undefined,
+      phone: c.phone ?? undefined,
+      active: c.active,
+    })),
+  });
 
   // Dane przykładowe nie nadpisują prawdziwych komisji zapisanych wcześniej.
-  if (result.isFallback && (await prisma.committee.count({ where: { isFallback: false } })) > 0) {
+  if (result.isFallback && known.length > 0) {
+    await logKomisje(startedAt, "fallback", 0, 0, result.errorMessage);
     return {
       committees: 0,
       sittings: 0,
@@ -291,6 +323,8 @@ export async function ingestKomisje() {
     });
     sittings++;
   }
+
+  await logKomisje(startedAt, result.isFallback ? "fallback" : "success", result.committees.length, sittings, result.errorMessage);
 
   return {
     committees: result.committees.length,

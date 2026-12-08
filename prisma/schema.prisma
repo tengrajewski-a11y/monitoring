@@ -268,6 +268,8 @@ model CommitteeSitting {
   /// Kiedy pobrano zapis / kiedy ostatnio sprawdzano jego dostępność
   recordFetchedAt DateTime?
   recordCheckedAt DateTime?
+  /// Błąd ostatniej próby pobrania zapisu (null = brak błędu / zapis jeszcze nieopublikowany)
+  recordError     String?
 
   statements Statement[]
 
@@ -379,6 +381,8 @@ model PlenaryDay {
   videoUrl         String?
   videoStreamUrl   String?
   checkedAt        DateTime?
+  /// Błąd ostatniego sprawdzenia dnia (lista wypowiedzi albo pobranie treści); null = bez błędów
+  lastError        String?
   updatedAt        DateTime       @updatedAt
 
   statements Statement[]

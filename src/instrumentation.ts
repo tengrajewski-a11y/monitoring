@@ -5,6 +5,7 @@
  * 1. Walidacja zmiennych środowiskowych — błędna konfiguracja zatrzymuje start
  *    z czytelnym komunikatem (zamiast błędów przy pierwszym logowaniu).
  * 2. Harmonogram automatycznego importu (INGEST_INTERVAL_MINUTES) — VPS/desktop.
+ * 3. Pusta tabela posłów → szybki import posłów, klubów i składów komisji w tle.
  */
 export async function register() {
   // Tylko runtime Node.js (Edge nie ma `pg`/timerów); `next build` nie wywołuje register().
@@ -13,6 +14,7 @@ export async function register() {
   const { assertEnv } = await import("./lib/env");
   assertEnv();
 
-  const { startIngestionScheduler } = await import("./lib/scheduler");
+  const { startIngestionScheduler, startPeopleImportOnBoot } = await import("./lib/scheduler");
   startIngestionScheduler();
+  startPeopleImportOnBoot();
 }

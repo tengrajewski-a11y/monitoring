@@ -140,24 +140,41 @@ export function isRecentOrUpcoming(s: NormalizedSitting, now: Date, months: numb
   return s.date.getTime() >= cutoff.getTime();
 }
 
-export async function fetchKomisje(): Promise<KomisjeResult> {
+export type FetchKomisjeOptions = {
+  /**
+   * Komisje znane już z bazy (prawdziwe, nie przykładowe). Gdy API odrzuci listę
+   * /committees (503, zapora „Request Rejected”), posiedzenia pobieramy dla nich,
+   * zamiast wracać do danych przykładowych.
+   */
+  knownCommittees?: NormalizedCommittee[];
+};
+
+export async function fetchKomisje(opts: FetchKomisjeOptions = {}): Promise<KomisjeResult> {
   const now = new Date();
   const months = envInt("COMMITTEE_SITTINGS_MONTHS", 3);
   try {
     const term = await resolveSejmTerm();
-    // API Sejmu bywa chwilowo przeciążone (HTTP 503) — więcej ponowień z dłuższym odstępem.
-    const rawCommittees = await fetchJson<RawCommittee[]>(`${API_BASE}/sejm/term${term}/committees`, {
-      timeoutMs: 20_000,
-      retries: 4,
-      backoffMs: 2_000,
-    });
-    if (!Array.isArray(rawCommittees)) throw new Error("Nieoczekiwany format listy komisji (oczekiwano tablicy)");
-    const committees = rawCommittees
-      .map((c) => mapCommittee(c, now))
-      .filter((c): c is NormalizedCommittee => c !== null);
+    let committees: NormalizedCommittee[];
+    let listWarning: string | undefined;
+    try {
+      // API Sejmu bywa chwilowo przeciążone (HTTP 503) — więcej ponowień z dłuższym odstępem.
+      const rawCommittees = await fetchJson<RawCommittee[]>(`${API_BASE}/sejm/term${term}/committees`, {
+        timeoutMs: 20_000,
+        retries: 4,
+        backoffMs: 2_000,
+      });
+      if (!Array.isArray(rawCommittees)) throw new Error("Nieoczekiwany format listy komisji (oczekiwano tablicy)");
+      committees = rawCommittees
+        .map((c) => mapCommittee(c, now))
+        .filter((c): c is NormalizedCommittee => c !== null);
 
-    if (committees.length === 0) {
-      throw new Error("API zwróciło pustą listę komisji — prawdopodobna zmiana kontraktu API");
+      if (committees.length === 0) {
+        throw new Error("API zwróciło pustą listę komisji — prawdopodobna zmiana kontraktu API");
+      }
+    } catch (err) {
+      if (!opts.knownCommittees?.length) throw err;
+      committees = opts.knownCommittees;
+      listWarning = `Lista komisji niedostępna (${errorMessage(err)}) — posiedzenia pobrane dla ${committees.length} komisji z bazy`;
     }
 
     const failed: string[] = [];
@@ -181,7 +198,9 @@ export async function fetchKomisje(): Promise<KomisjeResult> {
       sittings: sittingsPerCommittee.flat(),
       isFallback: false,
       errorMessage:
-        failed.length > 0 ? `Nie udało się pobrać posiedzeń komisji: ${failed.join(", ")}` : undefined,
+        [listWarning, failed.length > 0 ? `Nie udało się pobrać posiedzeń komisji: ${failed.join(", ")}` : undefined]
+          .filter(Boolean)
+          .join(" | ") || undefined,
     };
   } catch (err) {
     const fallback = komisjeFallbackData();

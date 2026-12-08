@@ -17,25 +17,20 @@
 import { prisma } from "../db";
 import { withAdvisoryLock } from "../ingest-lock";
 import { createSejmClient, mapLimit, type SejmClient } from "./api";
+import { ingestSejmPeople } from "./people-ingest";
 import {
   buildMpMatcher,
   buildSegmentVideoUrl,
   committeeRecordUrls,
   dayTranscriptPdfUrl,
-  mapClub,
-  mapCommittee,
   mapCommitteeSitting,
-  mapMp,
   mapProceeding,
   mapStatementMeta,
   parseCommitteeRecord,
   parsePlenaryStatementHtml,
   pickPlenaryVideo,
   statementHtmlUrl,
-  type RawClub,
-  type RawCommittee,
   type RawCommitteeSitting,
-  type RawMp,
   type RawProceeding,
   type RawStatementList,
   type RawVideo,
@@ -183,99 +178,7 @@ export async function backfillSearchVectors(limit = 2000): Promise<number> {
   return rows.length;
 }
 
-/** Czy rekord w bazie ma już te same wartości pól (daty porównywane po czasie)? */
-export function sameFields(prev: object, next: object): boolean {
-  const p = prev as Record<string, unknown>;
-  return Object.entries(next).every(([k, v]) => {
-    const a = p[k];
-    if (a instanceof Date || v instanceof Date) {
-      return (a instanceof Date ? a.getTime() : a ?? null) === (v instanceof Date ? v.getTime() : v ?? null);
-    }
-    return (a ?? null) === (v ?? null);
-  });
-}
-
-// --- Etap 1: posłowie, kluby, komisje i ich składy ----------------------------------
-
-async function ingestPeople(client: SejmClient, term: number, now: Date, summary: SejmIngestSummary) {
-  // Każda lista osobno — awaria jednego endpointu (API Sejmu bywa chwilowo 503) nie blokuje pozostałych.
-  const safe = async <T,>(label: string, path: string): Promise<T | null> => {
-    try {
-      return await client.getJson<T>(path);
-    } catch (err) {
-      summary.errors.push(`${label}: ${errMessage(err)}`);
-      return null;
-    }
-  };
-  const rawClubs = await safe<RawClub[]>("Kluby", "/clubs");
-  const rawMps = await safe<RawMp[]>("Posłowie", "/MP");
-  const rawCommittees = await safe<RawCommittee[]>("Komisje", "/committees");
-
-  for (const club of (rawClubs ?? []).map(mapClub)) {
-    if (!club) continue;
-    await prisma.club.upsert({
-      where: { term_code: { term, code: club.code } },
-      create: { term, ...club },
-      update: { ...club },
-    });
-    summary.clubs++;
-  }
-
-  // Zapisujemy tylko rekordy, które się zmieniły (≈1500 upsertów na każdy import byłoby zbędnie wolne).
-  const existingMps = await prisma.mp.findMany({ where: { term } });
-  const existingBySejmId = new Map(existingMps.map((m) => [m.sejmId, m]));
-  const mpIdBySejmId = new Map<number, string>(existingMps.map((m) => [m.sejmId, m.id]));
-  for (const mp of (rawMps ?? []).map((m) => mapMp(m, term))) {
-    if (!mp) continue;
-    summary.mps++;
-    const prev = existingBySejmId.get(mp.sejmId);
-    if (prev && sameFields(prev, mp)) continue;
-    const saved = await prisma.mp.upsert({
-      where: { term_sejmId: { term, sejmId: mp.sejmId } },
-      create: { term, ...mp },
-      update: { ...mp },
-      select: { id: true },
-    });
-    mpIdBySejmId.set(mp.sejmId, saved.id);
-  }
-
-  for (const committee of (rawCommittees ?? []).map((c) => mapCommittee(c, now))) {
-    if (!committee) continue;
-    const { members, active, ...fields } = committee;
-    const saved = await prisma.committee.upsert({
-      where: { code: committee.code },
-      // Komisję zakłada zwykle konektor komisji (src/lib/connectors/komisje.ts); tu tylko uzupełniamy dane kontaktowe.
-      create: { ...fields, active },
-      update: { name: fields.name, nameGenitive: fields.nameGenitive, type: fields.type, scope: fields.scope, phone: fields.phone },
-      select: { id: true },
-    });
-    summary.committees++;
-
-    const currentMembers = await prisma.committeeMember.findMany({
-      where: { committeeId: saved.id },
-      select: { mpId: true, function: true, club: true, joinDate: true },
-    });
-    const currentByMp = new Map(currentMembers.map((m) => [m.mpId, m]));
-    const keepMpIds: string[] = [];
-    for (const m of members) {
-      const mpId = mpIdBySejmId.get(m.sejmId);
-      if (!mpId) continue;
-      keepMpIds.push(mpId);
-      summary.committeeMembers++;
-      const prev = currentByMp.get(mpId);
-      if (prev && sameFields(prev, { function: m.function, club: m.club, joinDate: m.joinDate })) continue;
-      await prisma.committeeMember.upsert({
-        where: { committeeId_mpId: { committeeId: saved.id, mpId } },
-        create: { committeeId: saved.id, mpId, function: m.function, club: m.club, joinDate: m.joinDate },
-        update: { function: m.function, club: m.club, joinDate: m.joinDate },
-      });
-    }
-    // Skład bieżący — usuwamy osoby, których API już nie wymienia (tylko gdy API podało skład).
-    if (members.length > 0) {
-      await prisma.committeeMember.deleteMany({ where: { committeeId: saved.id, mpId: { notIn: keepMpIds } } });
-    }
-  }
-}
+export { sameFields } from "./people-ingest";
 
 async function loadMpLookup(term: number) {
   const mps = await prisma.mp.findMany({
@@ -290,16 +193,82 @@ async function loadMpLookup(term: number) {
 
 // --- Etap 2: posiedzenia plenarne i stenogramy --------------------------------------
 
+/**
+ * Ostatni istniejący numer w ciągłej numeracji (posiedzenia Sejmu: 1…N):
+ * „galop” w górę od podpowiedzi, potem bisekcja. `exists` jest wołane O(log N) razy.
+ */
+export async function findLastExisting(exists: (n: number) => Promise<boolean>, hint: number): Promise<number> {
+  let lo = 0;
+  let hi: number;
+  const start = Math.max(1, hint);
+  if (await exists(start)) {
+    lo = start;
+    let step = 1;
+    for (;;) {
+      const probe = lo + step;
+      if (!(await exists(probe))) {
+        hi = probe;
+        break;
+      }
+      lo = probe;
+      step *= 2;
+      if (lo > 10_000) return lo;
+    }
+  } else {
+    hi = start;
+  }
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (await exists(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Lista posiedzeń plenarnych. Gdy API odrzuci listę /proceedings (503, zapora
+ * „Request Rejected”), pobieramy posiedzenia pojedynczo: od ostatniego numeru
+ * w dół, aż do posiedzenia sprzed okna importu.
+ */
+async function loadProceedings(client: SejmClient, term: number, windowFrom: Date, summary: SejmIngestSummary) {
+  const valid = (p: ReturnType<typeof mapProceeding>): p is NonNullable<typeof p> => p !== null;
+  try {
+    const raw = await client.getJson<RawProceeding[]>("/proceedings");
+    if (Array.isArray(raw) && raw.length > 0) return raw.map(mapProceeding).filter(valid);
+    throw new Error("pusta lista posiedzeń");
+  } catch (err) {
+    summary.errors.push(`Lista posiedzeń (/proceedings): ${errMessage(err)} — pobieram posiedzenia pojedynczo`);
+  }
+
+  const cache = new Map<number, RawProceeding | null>();
+  const get = async (n: number) => {
+    if (!cache.has(n)) cache.set(n, await client.getJson<RawProceeding>(`/proceedings/${n}`));
+    return cache.get(n) ?? null;
+  };
+  const known = await prisma.plenarySitting.aggregate({ where: { term }, _max: { number: true } });
+  const last = await findLastExisting(async (n) => (await get(n)) !== null, known._max.number ?? 30);
+
+  const out: NonNullable<ReturnType<typeof mapProceeding>>[] = [];
+  for (let n = last; n >= 1 && out.length < 40; n--) {
+    const p = mapProceeding((await get(n)) ?? {});
+    if (!p) continue;
+    out.push(p);
+    const lastDay = p.dates[p.dates.length - 1];
+    if (lastDay && lastDay.getTime() < windowFrom.getTime()) break;
+  }
+  return out;
+}
+
+
 async function ingestPlenary(
   client: SejmClient,
   opts: { term: number; today: Date; sinceDays: number; concurrency: number; maxFetches: number; now: Date },
   summary: SejmIngestSummary,
 ) {
   const { term, today, sinceDays, concurrency, now } = opts;
-  const raw = await client.getJson<RawProceeding[]>("/proceedings");
-  const proceedings = (raw ?? []).map(mapProceeding).filter((p): p is NonNullable<typeof p> => p !== null);
-  const mpLookup = await loadMpLookup(term);
   const windowFrom = new Date(today.getTime() - sinceDays * DAY_MS);
+  const proceedings = await loadProceedings(client, term, windowFrom, summary);
+  const mpLookup = await loadMpLookup(term);
   let fetchBudget = opts.maxFetches;
 
   for (const p of proceedings) {
@@ -336,9 +305,12 @@ async function ingestPlenary(
       try {
         list = await client.getJson<RawStatementList>(`/proceedings/${p.number}/${dayStr}/transcripts`);
       } catch (err) {
-        summary.errors.push(`Lista wypowiedzi ${p.number}/${dayStr}: ${errMessage(err)}`);
+        const message = `Lista wypowiedzi ${p.number}/${dayStr}: ${errMessage(err)}`;
+        summary.errors.push(message);
+        await prisma.plenaryDay.update({ where: { id: day.id }, data: { lastError: message.slice(0, 1000) } });
         continue;
       }
+      const dayErrors: string[] = [];
       const metas = (list?.statements ?? []).map(mapStatementMeta).filter((m): m is StatementMeta => m !== null);
       summary.statementsListed += metas.length;
 
@@ -364,7 +336,9 @@ async function ingestPlenary(
           if (html) parsed = parsePlenaryStatementHtml(html);
           summary.statementsFetched++;
         } catch (err) {
-          summary.errors.push(`Wypowiedź ${p.number}/${dayStr}/${meta.num}: ${errMessage(err)}`);
+          const message = `Wypowiedź ${p.number}/${dayStr}/${meta.num}: ${errMessage(err)}`;
+          summary.errors.push(message);
+          dayErrors.push(message);
         }
         const mp = meta.sejmMemberId ? mpLookup.bySejmId.get(meta.sejmMemberId) : undefined;
         const data = {
@@ -399,6 +373,9 @@ async function ingestPlenary(
           videoUrl: playerUrl,
           videoStreamUrl: streamUrl,
           checkedAt: now,
+          lastError: dayErrors.length
+            ? `${dayErrors.length} wypowiedzi bez treści (błąd pobrania), np. ${dayErrors[0]}`.slice(0, 1000)
+            : null,
         },
       });
     }
@@ -475,12 +452,16 @@ async function ingestCommitteeSittings(
     try {
       html = await client.getText(urls.html);
     } catch (err) {
-      summary.errors.push(`Zapis ${sitting.committee.code}/${sitting.number}: ${errMessage(err)}`);
+      const message = `Zapis ${sitting.committee.code}/${sitting.number}: ${errMessage(err)}`;
+      summary.errors.push(message);
+      // Bez recordCheckedAt — błąd pobrania ponawiamy przy najbliższym imporcie (nie po 20 h).
+      await prisma.committeeSitting.update({ where: { id: sitting.id }, data: { recordError: message.slice(0, 1000) } });
       return;
     }
     summary.committeeRecordsChecked++;
     if (!html || !html.trim()) {
-      await prisma.committeeSitting.update({ where: { id: sitting.id }, data: { recordCheckedAt: now } });
+      // 404 / pusto = zapis jeszcze nieopublikowany (to nie błąd).
+      await prisma.committeeSitting.update({ where: { id: sitting.id }, data: { recordCheckedAt: now, recordError: null } });
       return;
     }
     const record = parseCommitteeRecord(html);
@@ -490,7 +471,14 @@ async function ingestCommitteeSittings(
     const created = await prisma.$transaction(async (tx) => {
       await tx.committeeSitting.update({
         where: { id: sitting.id },
-        data: { recordText: record.text, recordUrl: urls.html, recordPdfUrl: urls.pdf, recordFetchedAt: now, recordCheckedAt: now },
+        data: {
+          recordText: record.text,
+          recordUrl: urls.html,
+          recordPdfUrl: urls.pdf,
+          recordFetchedAt: now,
+          recordCheckedAt: now,
+          recordError: null,
+        },
       });
       await tx.statement.deleteMany({ where: { committeeSittingId: sitting.id } });
       return tx.statement.createManyAndReturn({
@@ -567,7 +555,16 @@ async function runIngest(options: SejmIngestOptions): Promise<SejmIngestSummary>
     }
   };
 
-  await stage("Posłowie, kluby i składy komisji", options.people !== false, () => ingestPeople(client, term, now, summary));
+  await stage("Posłowie, kluby i składy komisji", options.people !== false, async () => {
+    // Ten sam import co szybki import ludzi (własna blokada — gdy właśnie trwa, pomijamy).
+    const people = await ingestSejmPeople({ term, client, now, log, skipLock: options.skipLock });
+    if (people.status === "busy") return;
+    summary.mps = people.mps;
+    summary.clubs = people.clubs;
+    summary.committees = people.committees;
+    summary.committeeMembers = people.committeeMembers;
+    summary.errors.push(...people.errors.map((e) => `Ludzie: ${e}`));
+  });
   await stage(`Posiedzenia plenarne (ostatnie ${sinceDays} dni)`, options.plenary !== false, () =>
     ingestPlenary(client, { term, today, sinceDays, concurrency, maxFetches, now }, summary),
   );
