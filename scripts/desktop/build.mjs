@@ -80,6 +80,8 @@ for (const link of walk(serverDir).filter((p) => fs.lstatSync(p).isSymbolicLink(
 fs.cpSync(path.join(ROOT, "public"), path.join(serverDir, "public"), { recursive: true });
 fs.cpSync(path.join(ROOT, ".next", "static"), path.join(serverDir, ".next", "static"), { recursive: true });
 for (const f of fs.readdirSync(serverDir)) if (f.startsWith(".env")) rm(path.join(serverDir, f));
+// Lokalny model osadzeń (~130 MB) — desktop używa wyszukiwania pełnotekstowego (EMBEDDINGS_PROVIDER=none).
+rm(path.join(serverDir, ".cache"));
 
 // Pakiety niepotrzebne w trybie lokalnym (EMBEDDINGS_PROVIDER=none, obrazy bez optymalizacji)
 // i do tego natywne dla Linuksa — nie mogą trafić do wersji Windows/macOS.
