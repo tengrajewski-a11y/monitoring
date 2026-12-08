@@ -42,6 +42,8 @@ const DEFAULT_APP = {
 const APP = arg("app", DEFAULT_APP);
 const REMOTE_URL = arg("remote-url", null);
 const KEEP = process.argv.includes("--keep");
+// --wait-ingest: czeka na koniec pierwszego importu danych (do 20 min) i sprawdza jego wynik.
+const WAIT_INGEST = process.argv.includes("--wait-ingest");
 const ADMIN = { email: "admin@omnitoring.test", password: "Test-Omnitoring-2026!" };
 const DOMAINS = [
   "Energetyka i klimat",
@@ -249,6 +251,33 @@ async function localMode() {
       if (log.includes("POST /api/ingest")) return "import uruchomiony (log), nakładka niewidoczna dla Playwrighta";
       throw new Error("brak komunikatu i brak wpisu w logu");
     });
+    if (WAIT_INGEST) {
+      await check("pierwszy import danych zakończony (POST /api/ingest)", async () => {
+        const logFile = path.join(userData, "logs", "main.log");
+        const deadline = Date.now() + 20 * 60_000;
+        let line = null;
+        while (Date.now() < deadline && !line) {
+          line = fs.readFileSync(logFile, "utf8").split("\n").find((l) => l.includes("Pobieranie danych zakończone") || l.includes("Pobieranie danych nie powiodło się"));
+          if (!line) await new Promise((r) => setTimeout(r, 5000));
+        }
+        if (!line) throw new Error("import nie zakończył się w 20 min");
+        const n = app.windows().find((w) => w.url().includes("notice.html"));
+        if (n) await shot(n, "08-notice-after-ingest");
+        const state = n ? await n.evaluate(() => document.body.dataset.state) : "?";
+        if (!/HTTP 200/.test(line)) throw new Error(`${line.slice(0, 300)} (komunikat: ${state})`);
+        let counts = "HTTP 200";
+        try {
+          const body = JSON.parse(line.slice(line.indexOf("{")));
+          counts = body.results.map((r) => `${r.source}:${r.items}${r.isFallback ? "(przykł.)" : ""}`).join(", ");
+        } catch {
+          counts = [...line.matchAll(/"source":"([^"]+)","items":(\d+)/g)].map((m) => `${m[1]}:${m[2]}`).join(", ") || counts;
+        }
+        await main.reload();
+        await assertDashboard(main);
+        await shot(main, "09-dashboard-after-ingest");
+        return `komunikat: ${state}; ${counts}`;
+      });
+    }
 
     // 2. Zamknięcie — baza i serwer muszą się zatrzymać
     const pidFile = path.join(userData, "pgdata", "postmaster.pid");
@@ -299,6 +328,30 @@ async function localMode() {
     });
     await app.close();
     app = null;
+
+    // 5. Błąd startu → okno diagnostyczne (brak katalogu bazy przy skonfigurowanym trybie lokalnym)
+    const pgdata = path.join(userData, "pgdata");
+    fs.renameSync(pgdata, `${pgdata}.bak`);
+    try {
+      app = await electron.launch(launchOpts(userData));
+      const diag = await waitForWindow(app, (u) => u.includes("diagnostic.html"), 60_000, "diagnostic.html (okno diagnostyczne)");
+      await check("błąd startu → okno diagnostyczne z logami", async () => {
+        await diag.waitForSelector('[data-testid="diagnostic-message"]:not(:empty)', { timeout: 15_000 });
+        const msg = await diag.textContent('[data-testid="diagnostic-message"]');
+        const logDir = await diag.textContent('[data-testid="log-dir"]');
+        await shot(diag, "07-diagnostic");
+        if (!/Nie znaleziono danych lokalnej bazy/.test(msg)) throw new Error(msg);
+        if (!logDir.includes("logs")) throw new Error(`folder logów: ${logDir}`);
+        for (const id of ["retry", "open-logs", "copy", "reconfigure"]) {
+          if (!(await diag.isVisible(`#${id}`))) throw new Error(`brak przycisku #${id}`);
+        }
+        return msg.slice(0, 90) + "…";
+      });
+      await app.close();
+      app = null;
+    } finally {
+      fs.renameSync(`${pgdata}.bak`, pgdata);
+    }
   } catch (err) {
     fail("tryb lokalny", err?.message?.split("\n").slice(0, 12).join(" | "));
     const logDir = path.join(userData, "logs");

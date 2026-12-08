@@ -14,6 +14,8 @@
   $("log-title").textContent = `Ostatnie wpisy w logu (${f.logName || "main.log"})`;
   $("log-tail").textContent = f.logTail || "(log jest pusty)";
   $("main-tail").textContent = f.mainTail || "";
+  // Najnowsze wpisy są na końcu logu — przewijamy na dół.
+  for (const id of ["log-tail", "main-tail", "technical"]) $(id).scrollTop = $(id).scrollHeight;
   $("main-box").hidden = !f.mainTail;
   $("log-dir").textContent = f.logDir || "";
   $("user-data").textContent = f.userData || "";
