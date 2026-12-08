@@ -14,6 +14,7 @@ const LINKS = [
   { href: "/alerty", label: "Alerty" },
   { href: "/dziedziny", label: "Dziedziny" },
   { href: "/media", label: "Media" },
+  { href: "/szukaj", label: "Szukaj" },
 ];
 
 export function NavBar({ user }: { user: SessionPayload | null }) {

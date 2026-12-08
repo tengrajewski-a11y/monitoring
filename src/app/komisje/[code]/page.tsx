@@ -68,7 +68,11 @@ export default async function KomisjaDetailPage({
         </h2>
         <div className="flex flex-col gap-3">
           {committee.sittings.map((sitting) => (
-            <div key={sitting.id} className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+            <div
+              key={sitting.id}
+              id={`posiedzenie-${sitting.number}`}
+              className="scroll-mt-20 rounded-lg border border-border bg-surface p-4 sm:p-5"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-medium text-foreground">
                   Posiedzenie nr {sitting.number}
