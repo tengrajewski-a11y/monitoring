@@ -1,0 +1,70 @@
+# Konfiguracja electron-builder dla aplikacji desktopowej Omnitoring.
+# Wejście przygotowuje `npm run desktop:build` (dist/desktop/), wynik trafia do release/.
+# Serwer Next.js, binaria PostgreSQL i migracje kopiuje do zasobów hook afterPack
+# (scripts/desktop/after-pack.cjs) — extraResources psuło strukturę node_modules.
+# macOS (.dmg) składa scripts/desktop/build-mac.mjs (działa także na Linuksie);
+# na Macu można też użyć `npm run desktop:dist:mac:native` (electron-builder, target dmg).
+appId: pl.trinitytrust.omnitoring
+productName: Omnitoring
+copyright: "© Trinity Trust Corporate Counsel"
+directories:
+  app: dist/desktop/app
+  output: release
+  buildResources: dist/desktop/build-res
+asar: true
+# Proces główny jest spakowany esbuildem (main.cjs) — żadnych node_modules w app.asar
+# (bez tego electron-builder sięga po node_modules z katalogu projektu).
+files:
+  - "**/*"
+  - "!node_modules{,/**}"
+npmRebuild: false
+nodeGypRebuild: false
+buildDependenciesFromSource: false
+afterPack: scripts/desktop/after-pack.cjs
+publish: null
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: icon.ico
+  artifactName: "Omnitoring-Setup-${version}-x64.${ext}"
+  executableName: Omnitoring
+  legalTrademarks: "Omnitoring — Trinity Trust Corporate Counsel"
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Omnitoring
+  uninstallDisplayName: Omnitoring
+  installerIcon: icon.ico
+  uninstallerIcon: icon.ico
+  language: "1045"
+  installerLanguages: [pl_PL]
+  # Dane (baza trybu lokalnego, logi) zostają w %APPDATA%\Omnitoring — usuwa się je ręcznie (docs/desktop.md).
+  deleteAppDataOnUninstall: false
+
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+  icon: icons
+  category: Office
+  executableName: omnitoring
+  artifactName: "Omnitoring-${version}-x86_64.${ext}"
+  synopsis: "Monitoring legislacyjny i medialny"
+
+mac:
+  category: public.app-category.business
+  icon: icon.icns
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  artifactName: "Omnitoring-${version}-${arch}.${ext}"
+  minimumSystemVersion: "11.0"
+  hardenedRuntime: false
+  identity: null
