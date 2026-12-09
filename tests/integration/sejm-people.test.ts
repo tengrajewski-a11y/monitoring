@@ -85,7 +85,9 @@ describe.skipIf(!hasTestDb)("świeża baza → import posłów → katalog /ludz
     expect(dir.mps.find((m) => m.sejmId === 1)?._count.committees).toBe(2);
     const withExpired = await getPeopleDirectory(viewer, { showInactive: true });
     expect(withExpired.total).toBe(4);
-    expect(dir.committees.map((c) => [c.code, c.phone, c._count.members])).toEqual([
+    // Kolejność po nazwie zależy od kolacji bazy — porównujemy po kodzie.
+    const committees = dir.committees.map((c) => [c.code, c.phone, c._count.members]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    expect(committees).toEqual([
       ["ESK", "(22) 694-10-78", 2],
       ["ZDR", "(22) 694-10-20, 694-21-03", 3],
     ]);
