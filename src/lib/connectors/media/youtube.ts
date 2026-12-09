@@ -1,5 +1,6 @@
 import type { MediaItem } from "../../types";
-import { domainQueryTerms, envInt, maxAgeDays, orQuery, type MediaContext } from "./config";
+import { envInt, maxAgeDays, type MediaContext } from "./config";
+import { watchHandle, watchLimit, watchMeta, watchSearchText, watchesFor } from "./social";
 import { HttpError, errorMessage, fetchJson, mapLimit, summarizeErrors } from "./http";
 import { htmlToText, truncate } from "./text";
 import { isFresh, skipped, type MediaConnector } from "./types";
@@ -37,7 +38,7 @@ export type YouTubeVideosResponse = {
 
 export function youtubeSearchToItems(
   data: YouTubeSearchResponse,
-  meta: { query: string; domainSlugs: string[]; matchedPhrases: string[] },
+  meta: { query: string; domainSlugs: string[]; matchedPhrases: string[]; channelId?: string },
 ): MediaItem[] {
   return (data.items ?? [])
     .filter((it) => it.id.videoId)
@@ -58,7 +59,7 @@ export function youtubeSearchToItems(
         domainSlugs: meta.domainSlugs,
         matchedPhrases: meta.matchedPhrases,
         requireRelevance: false,
-        raw: { videoId: id, channelId: it.snippet.channelId, query: meta.query },
+        raw: { videoId: id, channelId: it.snippet.channelId, query: meta.query || meta.channelId },
       };
     });
 }
@@ -77,22 +78,37 @@ export function applyYouTubeStatistics(items: MediaItem[], stats: YouTubeVideosR
   });
 }
 
-type YtQuery = { query: string; domainSlugs: string[]; matchedPhrases: string[] };
+type YtQuery = {
+  query: string;
+  /** Kanał (identyfikator UC…) — wtedy tylko filmy tego kanału. */
+  channelId?: string;
+  maxResults: number;
+  domainSlugs: string[];
+  matchedPhrases: string[];
+  requireRelevance?: boolean;
+  alert?: boolean;
+};
 
+/** Zapytania wyłącznie z konfiguracji nasłuchu social (platforma YouTube), w limicie YOUTUBE_MAX_QUERIES. */
 export function youtubeQueries(ctx: MediaContext): YtQuery[] {
   const max = envInt("YOUTUBE_MAX_QUERIES", 4, ctx.env);
-  // Najpierw frazy (klienci/marki), potem dziedziny — w ramach limitu jednostek.
-  const phraseQueries: YtQuery[] = ctx.phrases.map((p) => ({
-    query: /\s/.test(p.phrase) ? `"${p.phrase}"` : p.phrase,
-    domainSlugs: p.domainSlug ? [p.domainSlug] : [],
-    matchedPhrases: [p.phrase],
-  }));
-  const domainQueries: YtQuery[] = ctx.domains.map((d) => ({
-    query: orQuery(domainQueryTerms(d).slice(0, 3)).replace(/ OR /g, "|"),
-    domainSlugs: [d.slug],
-    matchedPhrases: [],
-  }));
-  return [...phraseQueries, ...domainQueries].slice(0, max);
+  return watchesFor(ctx, "youtube")
+    .flatMap((w): YtQuery[] => {
+      const meta = watchMeta(w, { ownPosts: w.type === "account" });
+      const channel = watchHandle(w, "youtube");
+      const channelId = channel && /^UC[\w-]{20,}$/.test(channel) ? channel : undefined;
+      if (w.type === "account" && !channelId) return [];
+      return [{
+        query: w.type === "account" ? "" : watchSearchText(w),
+        channelId: w.type === "account" ? channelId : undefined,
+        maxResults: watchLimit(w, 50),
+        domainSlugs: meta.domainSlugs,
+        matchedPhrases: meta.matchedPhrases,
+        requireRelevance: meta.requireRelevance,
+        alert: meta.alert,
+      }];
+    })
+    .slice(0, max);
 }
 
 export const youtubeConnector: MediaConnector = {
@@ -107,14 +123,16 @@ export const youtubeConnector: MediaConnector = {
     const publishedAfter = new Date(ctx.now.getTime() - Math.min(maxAgeDays(ctx.env), 7) * 86_400_000).toISOString();
     const errors: string[] = [];
     const queries = youtubeQueries(ctx);
+    if (queries.length === 0) return skipped("Brak pozycji nasłuchu social z platformą YouTube (panel admina → Frazy)");
 
     const batches = await mapLimit(queries, 2, async (q) => {
       const params = new URLSearchParams({
         part: "snippet",
         type: "video",
         order: "date",
-        maxResults: "25",
-        q: q.query,
+        maxResults: String(q.maxResults),
+        ...(q.query ? { q: q.query } : {}),
+        ...(q.channelId ? { channelId: q.channelId } : {}),
         regionCode: "PL",
         relevanceLanguage: "pl",
         publishedAfter,
@@ -122,7 +140,7 @@ export const youtubeConnector: MediaConnector = {
       });
       try {
         const data = await fetchJson<YouTubeSearchResponse>(`${API}/search?${params.toString()}`);
-        return youtubeSearchToItems(data, q);
+        return youtubeSearchToItems(data, q).map((i): MediaItem => ({ ...i, requireRelevance: q.requireRelevance ?? false, alert: q.alert, region: "pl" }));
       } catch (err) {
         const quota = err instanceof HttpError && err.status === 403 && /quota/i.test(err.body ?? "");
         errors.push(`${q.query}: ${quota ? "wyczerpany dzienny limit jednostek API" : errorMessage(err)}`);

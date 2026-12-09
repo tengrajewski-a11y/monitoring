@@ -1,36 +1,61 @@
 import * as cheerio from "cheerio";
 import type { MediaItem } from "../../types";
-import { TELEGRAM_DEFAULT_CHANNELS, envList, maxAgeDays } from "./config";
+import { envList, maxAgeDays, type MediaContext } from "./config";
+import { watchHandle, watchLabel, watchesFor } from "./social";
 import { errorMessage, fetchText, mapLimit, summarizeErrors } from "./http";
 import { htmlToText, parseCompactNumber, titleFromText, truncate } from "./text";
 import { isFresh, skipped, type MediaConnector } from "./types";
 
 /**
  * Telegram — publiczny podgląd kanałów `https://t.me/s/<kanał>` (bez API i bez konta).
- * Strona pokazuje ~20 ostatnich wiadomości. Domyślnie monitorowana jest lista startowa
- * TELEGRAM_DEFAULT_CHANNELS (config.ts); zmienna TELEGRAM_CHANNELS ją zastępuje
- * ("-" lub "off" wyłącza Telegram). Format wpisu:
+ * Strona pokazuje ~20 ostatnich wiadomości. Kanały pochodzą z konfiguracji nasłuchu social
+ * (`SocialWatch` z platformą „telegram”; konto w handles.telegram albo wartość pozycji typu
+ * „konto”). Zmienna TELEGRAM_CHANNELS — jeśli ustawiona — ZASTĘPUJE tę listę ("-"/"off" wyłącza):
  *   "kanal"            — tylko wpisy pasujące do słów kluczowych dziedzin / fraz,
  *   "kanal:<dziedzina>" — wszystkie wpisy, oznaczone tą dziedziną (slug),
  *   "kanal:*"          — wszystkie wpisy, dziedziny wg słów kluczowych.
  * Kanał bez publicznego podglądu (przekierowanie na t.me/<kanał>) zgłaszany jest jako błąd.
  */
 
-export type TelegramChannelConfig = { channel: string; domainSlug?: string; all: boolean };
+export type TelegramChannelConfig = {
+  channel: string;
+  domainSlug?: string;
+  all: boolean;
+  /** Etykieta pozycji nasłuchu (matchedPhrases) i czy tworzyć alerty. */
+  label?: string;
+  alert?: boolean;
+};
 
-export function parseTelegramChannels(env: NodeJS.ProcessEnv): TelegramChannelConfig[] {
+const CHANNEL_RE = /^[A-Za-z0-9_]{4,64}$/;
+
+export function parseTelegramChannels(env: NodeJS.ProcessEnv, ctx?: Pick<MediaContext, "socialWatches">): TelegramChannelConfig[] {
   const fromEnv = envList("TELEGRAM_CHANNELS", env);
   if (fromEnv.length === 1 && ["-", "off", "0"].includes(fromEnv[0].toLowerCase())) return [];
-  return (fromEnv.length > 0 ? fromEnv : TELEGRAM_DEFAULT_CHANNELS)
-    .map((entry) => {
-      const bare = entry.trim().replace(/^https?:\/\/t\.me\/(s\/)?/i, "").replace(/^@/, "");
-      const [channel, opt] = bare.split(":").map((s) => s.trim());
-      if (!/^[A-Za-z0-9_]{4,64}$/.test(channel)) return null;
-      if (!opt) return { channel, all: false };
-      if (opt === "*") return { channel, all: true };
-      return { channel, domainSlug: opt, all: true };
-    })
-    .filter((c): c is TelegramChannelConfig => c !== null);
+  if (fromEnv.length > 0) {
+    return fromEnv
+      .map((entry): TelegramChannelConfig | null => {
+        const bare = entry.trim().replace(/^https?:\/\/t\.me\/(s\/)?/i, "").replace(/^@/, "");
+        const [channel, opt] = bare.split(":").map((s) => s.trim());
+        if (!CHANNEL_RE.test(channel)) return null;
+        if (!opt) return { channel, all: false };
+        if (opt === "*") return { channel, all: true };
+        return { channel, domainSlug: opt, all: true };
+      })
+      .filter((c): c is TelegramChannelConfig => c !== null);
+  }
+  const seen = new Set<string>();
+  return watchesFor(ctx ?? {}, "telegram").flatMap((w): TelegramChannelConfig[] => {
+    const channel = watchHandle(w, "telegram");
+    if (!channel || !CHANNEL_RE.test(channel) || seen.has(channel.toLowerCase())) return [];
+    seen.add(channel.toLowerCase());
+    return [{
+      channel,
+      domainSlug: w.domainSlug ?? undefined,
+      all: Boolean(w.domainSlug),
+      label: watchLabel(w),
+      alert: w.clientName !== null,
+    }];
+  });
 }
 
 export function parseTelegramChannelHtml(html: string, cfg: TelegramChannelConfig): MediaItem[] {
@@ -59,6 +84,9 @@ export function parseTelegramChannelHtml(html: string, cfg: TelegramChannelConfi
       publishedAt: datetime ? new Date(datetime) : undefined,
       metrics: views !== undefined ? { views } : undefined,
       domainSlugs: cfg.domainSlug ? [cfg.domainSlug] : [],
+      matchedPhrases: cfg.label ? [cfg.label] : undefined,
+      alert: cfg.alert ?? false,
+      region: "pl",
       requireRelevance: !cfg.all,
       raw: { post },
     });
@@ -70,11 +98,10 @@ export const telegramConnector: MediaConnector = {
   id: "telegram",
   label: "Telegram (publiczne kanały t.me/s)",
   sourceType: "SOCIAL",
-  checkConfig: (env) =>
-    parseTelegramChannels(env).length > 0 ? null : "Brak skonfigurowanych kanałów (TELEGRAM_CHANNELS)",
+  checkConfig: () => null,
   async run(ctx) {
-    const channels = parseTelegramChannels(ctx.env);
-    if (channels.length === 0) return skipped("Brak skonfigurowanych kanałów (TELEGRAM_CHANNELS)");
+    const channels = parseTelegramChannels(ctx.env, ctx);
+    if (channels.length === 0) return skipped("Brak kanałów w nasłuchu social (platforma Telegram) ani TELEGRAM_CHANNELS");
     const errors: string[] = [];
     const batches = await mapLimit(channels, 2, async (cfg) => {
       try {

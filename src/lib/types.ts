@@ -95,6 +95,13 @@ export type MediaItem = {
    */
   requireRelevance?: boolean;
   lang?: string;
+  /** "pl" = media polskie / nasłuch PL (domyślnie), "eu" = media unijne (zwykle po angielsku). */
+  region?: "pl" | "eu";
+  /**
+   * Czy nowa wzmianka z trafioną frazą ma utworzyć zdarzenie (Alerty). Domyślnie tak;
+   * nasłuch social bez klienta ustawia false, żeby wpisy nie zalewały alertów.
+   */
+  alert?: boolean;
   raw?: unknown;
 };
 

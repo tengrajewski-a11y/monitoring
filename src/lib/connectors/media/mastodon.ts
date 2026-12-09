@@ -1,15 +1,18 @@
 import type { MediaItem } from "../../types";
 import { canonicalizeUrl } from "./canonical";
-import { domainHashtags, envInt, envList, maxAgeDays, type MediaContext } from "./config";
+import { envInt, envList, maxAgeDays, type MediaContext } from "./config";
+import { watchHandle, watchHashtag, watchLimit, watchMeta, watchesFor } from "./social";
 import { errorMessage, fetchJson, mapLimit, summarizeErrors } from "./http";
 import { htmlToText, titleFromText, truncate } from "./text";
-import { isFresh, type MediaConnector } from "./types";
+import { isFresh, skipped, type MediaConnector } from "./types";
 
 /**
  * Mastodon (fediwersum) — publiczne API instancji.
  *
- * - Bez klucza: osie czasu hashtagów (`/api/v1/timelines/tag/:tag`) — hashtagi
- *   dziedzin z config.ts oraz hashtagi utworzone z fraz obserwowanych.
+ * Zapytania wyłącznie z konfiguracji nasłuchu social (platforma Mastodon):
+ * - hashtag (oraz fraza/osoba/instytucja bez tokenu — jako hashtag) → oś czasu hashtagu
+ *   (`/api/v1/timelines/tag/:tag`, bez klucza),
+ * - konto (handles.mastodon, np. "uzytkownik@instancja") → `/api/v1/accounts/lookup` + statuses.
  * - Pełnotekstowe wyszukiwanie wpisów (`/api/v2/search?type=statuses`) wymaga
  *   tokenu użytkownika (MASTODON_ACCESS_TOKEN) i obejmuje tylko wpisy, których
  *   autorzy zgodzili się na indeksowanie — bez tokenu zwraca pustą listę.
@@ -34,7 +37,7 @@ export type MastodonStatus = {
   reblog?: MastodonStatus | null;
 };
 
-export type MastodonQueryMeta = { domainSlugs: string[]; matchedPhrases: string[] };
+export type MastodonQueryMeta = { domainSlugs: string[]; matchedPhrases: string[]; requireRelevance?: boolean; alert?: boolean };
 
 export function mastodonStatusToItem(status: MastodonStatus, meta: MastodonQueryMeta): MediaItem | null {
   const s = status.reblog ?? status;
@@ -60,7 +63,9 @@ export function mastodonStatusToItem(status: MastodonStatus, meta: MastodonQuery
     domainSlugs: meta.domainSlugs,
     matchedPhrases: meta.matchedPhrases,
     // Hashtagi bywają wielojęzyczne — wpisy spoza j. polskiego muszą pasować do słów kluczowych.
-    requireRelevance: Boolean(s.language && s.language !== "pl"),
+    requireRelevance: Boolean(meta.requireRelevance) || Boolean(s.language && s.language !== "pl"),
+    alert: meta.alert,
+    region: "pl",
     raw: { id: s.id, uri: s.uri, tags: s.tags?.map((t) => t.name), bot: s.account.bot ?? false },
   };
 }
@@ -71,49 +76,44 @@ export function phraseToHashtag(phrase: string): string | null {
   return tag.length >= 2 && tag.length <= 40 ? tag : null;
 }
 
-type MastodonRequest = { instance: string; path: string; meta: MastodonQueryMeta; auth?: string };
+type MastodonRequest = { instance: string; path: string; meta: MastodonQueryMeta; auth?: string; lookup?: string };
 
 export function mastodonRequests(ctx: MediaContext): MastodonRequest[] {
   const instances = envList("MASTODON_INSTANCES", ctx.env);
   const list = instances.length ? instances : ["mastodon.social"];
   const token = ctx.env.MASTODON_ACCESS_TOKEN?.trim();
-  const maxPhrases = envInt("MASTODON_MAX_PHRASES", 15, ctx.env);
+  const max = envInt("MASTODON_MAX_REQUESTS", 30, ctx.env);
   const reqs: MastodonRequest[] = [];
 
-  for (const instance of list) {
-    for (const d of ctx.domains) {
-      for (const tag of domainHashtags(d)) {
-        reqs.push({
-          instance,
-          path: `/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=40`,
-          meta: { domainSlugs: [d.slug], matchedPhrases: [] },
-        });
+  for (const w of watchesFor(ctx, "mastodon")) {
+    const limit = Math.min(40, watchLimit(w));
+    if (w.type !== "account") {
+      const meta = watchMeta(w);
+      if (token && w.type !== "hashtag") {
+        // Pełnotekstowe wyszukiwanie — tylko na pierwszej instancji, z tokenem.
+        const params = new URLSearchParams({ q: `"${w.value}"`, type: "statuses", limit: String(limit), resolve: "false" });
+        reqs.push({ instance: list[0], path: `/api/v2/search?${params.toString()}`, meta, auth: token });
+      } else {
+        const tag = phraseToHashtag(watchHashtag(w));
+        if (tag) {
+          for (const instance of list) {
+            reqs.push({ instance, path: `/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=${limit}`, meta });
+          }
+        }
       }
     }
-    for (const p of ctx.phrases.slice(0, maxPhrases)) {
-      const tag = phraseToHashtag(p.phrase);
-      if (!tag) continue;
+    const acct = watchHandle(w, "mastodon");
+    if (acct) {
+      const [user, host] = acct.split("@");
       reqs.push({
-        instance,
-        path: `/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=40`,
-        meta: { domainSlugs: p.domainSlug ? [p.domainSlug] : [], matchedPhrases: [p.phrase] },
+        instance: host || list[0],
+        path: `/api/v1/accounts/lookup?acct=${encodeURIComponent(user)}`,
+        lookup: `?limit=${limit}&exclude_reblogs=true&exclude_replies=true`,
+        meta: watchMeta(w, { ownPosts: true }),
       });
     }
   }
-
-  // Pełnotekstowe wyszukiwanie fraz — tylko na pierwszej instancji, jeśli podano token.
-  if (token) {
-    for (const p of ctx.phrases.slice(0, maxPhrases)) {
-      const params = new URLSearchParams({ q: `"${p.phrase}"`, type: "statuses", limit: "40", resolve: "false" });
-      reqs.push({
-        instance: list[0],
-        path: `/api/v2/search?${params.toString()}`,
-        meta: { domainSlugs: p.domainSlug ? [p.domainSlug] : [], matchedPhrases: [p.phrase] },
-        auth: token,
-      });
-    }
-  }
-  return reqs;
+  return reqs.slice(0, max);
 }
 
 export const mastodonConnector: MediaConnector = {
@@ -123,13 +123,18 @@ export const mastodonConnector: MediaConnector = {
   checkConfig: () => null,
   async run(ctx) {
     const reqs = mastodonRequests(ctx);
+    if (reqs.length === 0) return skipped("Brak pozycji nasłuchu social z platformą Mastodon (panel admina → Frazy)");
     const errors: string[] = [];
     const batches = await mapLimit(reqs, 3, async (r) => {
       try {
-        const data = await fetchJson<MastodonStatus[] | { statuses: MastodonStatus[] }>(
-          `https://${r.instance}${r.path}`,
-          { headers: r.auth ? { Authorization: `Bearer ${r.auth}` } : {} },
-        );
+        let url = `https://${r.instance}${r.path}`;
+        if (r.lookup) {
+          const account = await fetchJson<{ id: string }>(url);
+          url = `https://${r.instance}/api/v1/accounts/${encodeURIComponent(account.id)}/statuses${r.lookup}`;
+        }
+        const data = await fetchJson<MastodonStatus[] | { statuses: MastodonStatus[] }>(url, {
+          headers: r.auth ? { Authorization: `Bearer ${r.auth}` } : {},
+        });
         const statuses = Array.isArray(data) ? data : (data.statuses ?? []);
         return statuses.map((s) => mastodonStatusToItem(s, r.meta)).filter((i): i is MediaItem => i !== null);
       } catch (err) {

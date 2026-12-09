@@ -16,8 +16,12 @@ export function skipped(reason: string): MediaConnectorResult {
   return { items: [], isFallback: false, skipped: true, skipReason: reason };
 }
 
-/** Odsiewa wzmianki starsze niż `maxAgeDays` (pozycje bez daty zostają). */
+/**
+ * Odsiewa wzmianki starsze niż `maxAgeDays` (pozycje bez daty zostają) oraz z datą
+ * w przyszłości (> 2 dni — błędne daty, np. przypięte wpisy z literówką w roku).
+ */
 export function isFresh(date: Date | undefined, now: Date, maxAgeDays: number): boolean {
   if (!date) return true;
-  return now.getTime() - date.getTime() <= maxAgeDays * 86_400_000;
+  const age = now.getTime() - date.getTime();
+  return age <= maxAgeDays * 86_400_000 && age >= -2 * 86_400_000;
 }

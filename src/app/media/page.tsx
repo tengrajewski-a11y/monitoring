@@ -9,8 +9,10 @@ import {
   getMediaItems,
   getMediaPhraseOptions,
   getMediaPlatforms,
+  MEDIA_REGION_PARAM,
   parseMediaSearchParams,
   type MediaFilters,
+  type MediaRegion,
 } from "@/lib/media/queries";
 import { SOURCE_LABEL, formatMetrics, platformGroup, platformLabel, pluralizePL } from "@/lib/labels";
 import { channelForSource } from "@/lib/channels";
@@ -48,6 +50,7 @@ function isoDay(d: Date | undefined): string {
 function filterParams(filters: MediaFilters, override: Partial<Record<string, string | undefined>> = {}) {
   return {
     typ: filters.source,
+    region: MEDIA_REGION_PARAM[filters.region ?? "pl"],
     platforma: filters.platform,
     dziedzina: filters.domainSlug,
     q: filters.q,
@@ -64,6 +67,19 @@ function typeHref(filters: MediaFilters, typ: string | undefined) {
   const qs = sp.toString();
   return qs ? `/media?${qs}` : "/media";
 }
+
+function regionHref(filters: MediaFilters, region: MediaRegion) {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(filterParams(filters, { region: MEDIA_REGION_PARAM[region] }))) if (v) sp.set(k, v);
+  const qs = sp.toString();
+  return qs ? `/media?${qs}` : "/media";
+}
+
+const REGION_CHIPS: { region: MediaRegion; label: string }[] = [
+  { region: "pl", label: "Polska" },
+  { region: "eu", label: "UE" },
+  { region: "all", label: "Wszystkie" },
+];
 
 const dateTimeFmt = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
 
@@ -104,7 +120,7 @@ export default async function MediaPage({ searchParams }: { searchParams: Search
       <PageHeader
         eyebrow="Media"
         title={filters.source === "SOCIAL" ? "Social media" : "Media i social media"}
-        description="Artykuły z polskich i europejskich mediów (RSS, Google News, gov.pl) oraz wpisy w mediach społecznościowych — przypisane do dziedzin i obserwowanych fraz."
+        description="Artykuły z polskich mediów (RSS, mapy news-sitemap, Google News, gov.pl) — domyślnie region Polska; media unijne w regionie UE — oraz wpisy z nasłuchu social media, przypisane do dziedzin i obserwowanych fraz."
       />
 
       <div className="relative -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
@@ -119,12 +135,23 @@ export default async function MediaPage({ searchParams }: { searchParams: Search
             {SOURCE_LABEL.SOCIAL}
           </FilterChip>
         </nav>
+        <nav aria-label="Region" className="mt-2 flex w-max items-center gap-2">
+          <span className="text-xs font-medium text-muted">Region:</span>
+          {REGION_CHIPS.map((c) => (
+            <FilterChip key={c.region} active={(filters.region ?? "pl") === c.region} href={regionHref(filters, c.region)}>
+              {c.label}
+            </FilterChip>
+          ))}
+        </nav>
       </div>
 
       <DomainScopeNote urlDomain={df.urlDomain} clearUrlHref={clearDomainHref} />
 
       <form method="get" action="/media" role="search" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {filters.source && <input type="hidden" name="typ" value={filters.source} />}
+        {MEDIA_REGION_PARAM[filters.region ?? "pl"] && (
+          <input type="hidden" name="region" value={MEDIA_REGION_PARAM[filters.region ?? "pl"]} />
+        )}
         <label className="relative col-span-2 lg:col-span-4">
           <span className="sr-only">Szukaj w tytule, treści, autorze</span>
           <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -177,7 +204,7 @@ export default async function MediaPage({ searchParams }: { searchParams: Search
             Filtruj
           </button>
           {hasFilters && (
-            <Link href={typeHref({ source: filters.source } as MediaFilters, filters.source)} className={buttonClasses({ variant: "ghost" })}>
+            <Link href={typeHref({ source: filters.source, region: filters.region } as MediaFilters, filters.source)} className={buttonClasses({ variant: "ghost" })}>
               <X size={15} aria-hidden="true" />
               Wyczyść
             </Link>

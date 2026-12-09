@@ -29,6 +29,7 @@ model Domain {
   items        ItemDomain[]
   clientDomains ClientDomain[]
   watchPhrases WatchPhrase[]
+  socialWatches SocialWatch[]
 
   // Dziennik agencji (ekspert N)
   journalEntries   JournalEntry[]
@@ -58,6 +59,7 @@ model Client {
   domains ClientDomain[]
   users   User[]
   watchPhrases WatchPhrase[]
+  socialWatches SocialWatch[]
 
   // Dziennik agencji (ekspert N)
   journalEntries   JournalEntry[]
@@ -163,6 +165,12 @@ model MonitoringItem {
   author         String? // autor wpisu / konto (social) albo autor artykułu, jeśli znany
   metrics        Json? // np. {"likes": 12, "shares": 3, "replies": 1, "views": 1500}
   matchedPhrases String[] @default([]) // frazy obserwowane (WatchPhrase.phrase), które trafiły w tę pozycję
+  lang           String? // język wzmianki (ISO 639-1, np. "pl", "en"), jeśli znany
+  region         String? // "pl" (media polskie / nasłuch PL) albo "eu" (media unijne, anglojęzyczne); null = sprzed podziału
+  /// Na przyszłość (ważenie wzmianek): priorytet nadany ręcznie lub regułą. Na razie nieużywane.
+  priority       Int?
+  /// Na przyszłość: sentyment ("positive" | "neutral" | "negative"). Na razie nieużywane.
+  sentiment      String?
 
   domains ItemDomain[]
   events  ItemEvent[]
@@ -180,6 +188,7 @@ model MonitoringItem {
   @@index([source, publishedAt])
   @@index([publishedAt])
   @@index([createdAt])
+  @@index([region])
 }
 
 /// Wiele-do-wielu: dokument <-> dziedziny (dokument może dotyczyć kilku dziedzin)
@@ -725,4 +734,33 @@ model ProcessMilestone {
   @@index([processId])
   @@index([plannedDate])
   @@index([actualDate])
+}
+
+/// Konfiguracja nasłuchu social media: co (hashtag / osoba / instytucja / fraza / konto) i gdzie
+/// (platformy) wyszukiwać. Konektory social media pytają WYŁĄCZNIE o aktywne pozycje z tej tabeli —
+/// żeby nie zaciągać za dużo (i nie płacić za zbędne wyniki).
+model SocialWatch {
+  id         String   @id @default(cuid())
+  /// "hashtag" | "person" | "institution" | "phrase" | "account"
+  type       String
+  /// Hashtag (bez #), imię i nazwisko, nazwa instytucji, fraza albo nazwa konta
+  value      String
+  /// Konta na platformach, np. {"x": "MZ_GOV_PL", "linkedin": "https://www.linkedin.com/company/…", "telegram": "kanal"}
+  handles    Json?
+  /// Włączone platformy: x, linkedin, facebook, instagram, tiktok, youtube, bluesky, mastodon, telegram
+  platforms  String[] @default([])
+  clientId   String?
+  client     Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  domainId   String?
+  domain     Domain?  @relation(fields: [domainId], references: [id], onDelete: SetNull)
+  /// Maksymalna liczba wyników na platformę i przebieg (kontrola kosztów)
+  maxResults Int      @default(20)
+  active     Boolean  @default(true)
+  note       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([active])
+  @@index([clientId])
+  @@index([domainId])
 }

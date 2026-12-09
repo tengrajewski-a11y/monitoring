@@ -1,0 +1,34 @@
+[
+ {
+  "type": "tweet",
+  "id": "1997000000000000001",
+  "url": "https://x.com/MZ_GOV_PL/status/1997000000000000001",
+  "twitterUrl": "https://twitter.com/MZ_GOV_PL/status/1997000000000000001",
+  "text": "Od 1 stycznia nowe zasady refundacji leków. Szczegóły w komunikacie.",
+  "retweetCount": 12,
+  "replyCount": 4,
+  "likeCount": 87,
+  "quoteCount": 2,
+  "viewCount": 15400,
+  "bookmarkCount": 3,
+  "createdAt": "Sun Dec 06 10:15:00 +0000 2026",
+  "lang": "pl",
+  "author": { "type": "user", "userName": "MZ_GOV_PL", "name": "Ministerstwo Zdrowia", "id": "1" },
+  "isRetweet": false,
+  "searchTerm": "(\"Ministerstwo Zdrowia\" OR @MZ_GOV_PL OR from:MZ_GOV_PL) -filter:retweets"
+ },
+ {
+  "type": "tweet",
+  "id": "1997000000000000002",
+  "url": "https://x.com/ekspert_ai/status/1997000000000000002",
+  "text": "Wdrożenie #AIAct w Polsce — projekt ustawy trafił do Sejmu.",
+  "retweetCount": 1,
+  "replyCount": 0,
+  "likeCount": 9,
+  "createdAt": "Mon Dec 07 08:00:00 +0000 2026",
+  "lang": "pl",
+  "author": { "type": "user", "userName": "ekspert_ai", "name": "Ekspert AI" },
+  "searchTerm": "#AIAct lang:pl -filter:retweets"
+ },
+ { "type": "mock_tweet", "id": "-1", "noResults": true }
+]

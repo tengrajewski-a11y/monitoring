@@ -135,6 +135,8 @@ export function classifyMediaItem(
     new Set([...(item.domainSlugs ?? []), ...keywordDomains, ...phraseDomains]),
   ).filter((s) => known.has(s));
 
-  const relevant = !item.requireRelevance || keywordDomains.length > 0 || matched.length > 0;
+  // Frazy przypisane z góry przez konektor (np. etykieta pozycji nasłuchu social przy wpisach
+  // własnych konta) nie przesądzają o istotności — liczy się trafienie w treści.
+  const relevant = !item.requireRelevance || keywordDomains.length > 0 || textPhrases.length > 0;
   return { item: { ...item, domainSlugs, matchedPhrases: matched }, relevant };
 }

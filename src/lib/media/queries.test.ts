@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMediaWhere, mediaScopeWhere, parseMediaSearchParams, platformWhere } from "./queries";
+import { buildMediaWhere, mediaScopeWhere, parseMediaSearchParams, platformWhere, regionWhere } from "./queries";
 
 describe("parametry /media", () => {
   it("parsuje poprawne i pomija niepoprawne wartości", () => {
@@ -18,7 +18,24 @@ describe("parametry /media", () => {
     expect(f.to?.toISOString()).toBe("2026-12-07T23:59:59.999Z");
 
     const bad = parseMediaSearchParams({ typ: "SEJM", platforma: "x'; drop", od: "jutro", strona: "-1" });
-    expect(bad).toEqual({ source: undefined, platform: undefined, domainSlug: undefined, q: undefined, phrase: undefined, from: undefined, to: undefined, page: 1 });
+    expect(bad).toEqual({ source: undefined, region: "pl", platform: undefined, domainSlug: undefined, q: undefined, phrase: undefined, from: undefined, to: undefined, page: 1 });
+  });
+});
+
+describe("region (Polska domyślnie)", () => {
+  it("parsuje region: brak = Polska, ue, wszystkie", () => {
+    expect(parseMediaSearchParams({}).region).toBe("pl");
+    expect(parseMediaSearchParams({ region: "ue" }).region).toBe("eu");
+    expect(parseMediaSearchParams({ region: "wszystkie" }).region).toBe("all");
+    expect(parseMediaSearchParams({ region: "mars" }).region).toBe("pl");
+  });
+
+  it("Polska obejmuje wzmianki bez regionu; UE tylko region eu; wszystkie bez warunku", () => {
+    expect(regionWhere("pl")).toEqual({ OR: [{ region: "pl" }, { region: null }] });
+    expect(regionWhere("eu")).toEqual({ region: "eu" });
+    expect(regionWhere("all")).toBeNull();
+    const where = buildMediaWhere({ page: 1, region: "eu" }, { all: true }, []);
+    expect(where.AND).toContainEqual({ region: "eu" });
   });
 });
 

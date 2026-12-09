@@ -1,84 +1,111 @@
 import type { MediaItem } from "../../types";
 import { canonicalizeUrl } from "./canonical";
-import { domainHashtags, domainQueryTerms, envInt, envList, maxAgeDays, type MediaContext } from "./config";
+import { envInt, envList, maxAgeDays, type MediaContext } from "./config";
 import { HttpError, errorMessage, fetchText, summarizeErrors } from "./http";
-import { cleanMetrics, isRec, num, parseTimestamp, pick, str, toHashtag, type Rec } from "./mapping";
+import { cleanMetrics, isRec, num, parseTimestamp, pick, str, type Rec } from "./mapping";
+import {
+  isSearchWatch,
+  watchHandle,
+  watchHashtag,
+  watchLimit,
+  watchMeta,
+  watchSearchText,
+  watchesFor,
+  type MediaSocialWatch,
+  type SocialPlatform,
+} from "./social";
 import { titleFromText, truncate } from "./text";
 import { isFresh, skipped, type MediaConnector } from "./types";
 
 /**
- * Apify (apify.com) — bezpośrednie uruchamianie aktorów (scraperów) z Apify Store:
+ * Apify (apify.com) — domyślna droga dla X, LinkedIna, Facebooka, Instagrama i TikToka.
  *
- *   POST https://api.apify.com/v2/acts/{actorId}/run-sync-get-dataset-items
+ *   POST https://api.apify.com/v2/acts/{owner~actor}/run-sync-get-dataset-items
  *        ?timeout=…&maxItems=…&maxTotalChargeUsd=…
  *   Authorization: Bearer APIFY_TOKEN, body = input aktora (JSON)
- *   201 => tablica elementów zbioru danych (dataset items); 402 => brak środków / limit planu;
- *   408 => przekroczono limit czasu (300 s).
- *   (docs.apify.com → API v2 → "Run Actor synchronously and get dataset items", odczyt 8.12.2026)
+ *   201 => tablica elementów zbioru danych; 402 => brak środków / limit planu; 408 => limit czasu.
  *
- * To rekomendowana domyślna droga dla Facebooka, Instagrama, LinkedIna i TikToka
- * (płatność za wynik, jeden przebieg aktora obsługuje wiele zapytań naraz).
- * Aktory domyślne (każdy można zmienić zmienną APIFY_ACTOR_<PLATFORMA>, np.
- * APIFY_ACTOR_FACEBOOK=scraper_one/facebook-posts-search):
- *  - facebook:  scraper_one/facebook-posts-search   (input: query, resultsCount, searchType, startDate, endDate;
- *               wynik: url, postId, postText, timestamp [ms], author.name, reactionsCount, commentsCount, sharesCount)
- *  - instagram: apify/instagram-hashtag-scraper     (input: hashtags[], resultsType, resultsLimit;
- *               wynik: id, shortCode, url, caption, ownerUsername, ownerFullName, timestamp, likesCount, commentsCount)
- *  - tiktok:    clockworks/tiktok-scraper           (input: searchQueries[], resultsPerPage;
- *               wynik: id, text, webVideoUrl, createTimeISO, authorMeta.name, playCount, diggCount, shareCount, commentCount)
- *  - linkedin:  harvestapi/linkedin-post-search     (input: searchQueries[], maxPosts, postedLimit, sortBy;
- *               wynik: id, linkedinUrl, content, author.name, postedAt.timestamp|date, engagement.likes|comments|shares)
- * Schematy wejścia/wyjścia odczytano ze stron aktorów w Apify Store (8.12.2026). Mapery są
- * tolerancyjne (kilka alternatywnych nazw pól), bo po podmianie aktora nazwy pól się różnią.
+ * Zapytania pochodzą WYŁĄCZNIE z konfiguracji nasłuchu social (SocialWatch, /panel-admina/frazy):
+ * pozycja włączona dla platformy, z własnym limitem wyników. Bez pozycji — żadnego wywołania.
  *
- * KONTROLA KOSZTÓW (żadne wywołanie bez APIFY_TOKEN):
- *  - APIFY_MAX_RUNS_PER_RUN (domyślnie 4) — limit uruchomień aktorów na przebieg importu,
- *  - APIFY_MAX_ITEMS (domyślnie 50) — `maxItems` (płatne wyniki) na uruchomienie,
- *  - APIFY_MAX_CHARGE_USD (domyślnie 0.25) — `maxTotalChargeUsd` na uruchomienie,
- *  - APIFY_PLATFORMS (domyślnie "facebook,instagram,tiktok,linkedin") — włączone platformy,
- *  - brak automatycznych ponowień.
+ * Aktory i schematy wejścia zweryfikowano 8.12.2026 w publicznym API Apify
+ * (`GET /v2/acts/{id}` — cennik, `GET /v2/actor-builds/{buildId}` — inputSchema i README
+ * z przykładowym wynikiem). Każdy aktor można podmienić zmienną APIFY_ACTOR_<PLATFORMA>[_<TRYB>],
+ * np. APIFY_ACTOR_LINKEDIN_PROFILE=harvestapi/linkedin-profile-posts.
+ *
+ * | tryb               | aktor                               | wejście                                              | cena (USD)            |
+ * |--------------------|-------------------------------------|------------------------------------------------------|-----------------------|
+ * | x                  | apidojo/twitter-scraper-lite        | searchTerms[], sort, maxItems, start, includeSearchTerms | 0,016/zapytanie (≈40 wyników) + 0,0004/wynik ponad |
+ * | linkedin_search    | harvestapi/linkedin-post-search     | searchQueries[], maxPosts, postedLimit, sortBy       | 0,002/post            |
+ * | linkedin_profile   | harvestapi/linkedin-profile-posts   | targetUrls[], maxPosts, postedLimit                  | 0,002/post            |
+ * | linkedin_company   | harvestapi/linkedin-company-posts   | targetUrls[], maxPosts, postedLimit                  | 0,002/post            |
+ * | facebook_search    | scraper_one/facebook-posts-search   | query, resultsCount, searchType, startDate, endDate  | 0,004/wynik           |
+ * | facebook_pages     | apify/facebook-posts-scraper        | startUrls[{url}], resultsLimit, onlyPostsNewerThan   | 0,004/post + 0,001 start |
+ * | instagram_hashtag  | apify/instagram-hashtag-scraper     | hashtags[], resultsType, resultsLimit                | 0,0023/wynik          |
+ * | instagram_profile  | apify/instagram-post-scraper        | username[], resultsLimit, onlyPostsNewerThan         | 0,0015/post           |
+ * | tiktok             | clockworks/tiktok-scraper           | hashtags[], searchQueries[], profiles[], resultsPerPage | 0,003/wynik, min. opłata 0,50 |
+ *
+ * KONTROLA KOSZTÓW (żadne wywołanie bez APIFY_TOKEN, brak automatycznych ponowień):
+ *  - APIFY_MAX_RUNS_PER_RUN (8) — uruchomienia aktorów na przebieg importu (kolejność: X, LinkedIn,
+ *    Facebook, Instagram, TikTok),
+ *  - APIFY_MAX_USD_PER_RUN (1.00) — łączny limit kosztu przebiegu (suma limitów uruchomień),
+ *  - APIFY_MAX_CHARGE_USD (0.25) — `maxTotalChargeUsd` jednego uruchomienia; aktor o wyższej
+ *    minimalnej opłacie (TikTok: 0,50) jest pomijany z komunikatem,
+ *  - APIFY_MAX_ITEMS (100) — `maxItems` jednego uruchomienia (suma limitów pozycji, przycięta),
+ *  - APIFY_PLATFORMS (domyślnie "x,linkedin,facebook,instagram,tiktok") — włączone platformy.
  */
 
 export const APIFY_API = "https://api.apify.com/v2";
 
-export type ApifyPlatform = "facebook" | "instagram" | "tiktok" | "linkedin";
-export const APIFY_DEFAULT_PLATFORMS: ApifyPlatform[] = ["facebook", "instagram", "tiktok", "linkedin"];
+export type ApifyPlatform = "x" | "linkedin" | "facebook" | "instagram" | "tiktok";
+export const APIFY_DEFAULT_PLATFORMS: ApifyPlatform[] = ["x", "linkedin", "facebook", "instagram", "tiktok"];
 
-/** Zapytanie: tekst (lub hashtag) + metadane do oznaczenia wyników. */
-export type ApifyQuery = { query: string; domainSlugs: string[]; matchedPhrases: string[] };
-
-export type ApifyActorDef = {
+export type ApifyMode = {
+  /** Identyfikator trybu (np. "linkedin_profile") — także sufiks zmiennej APIFY_ACTOR_*. */
+  id: string;
   platform: ApifyPlatform;
   label: string;
   defaultActor: string;
-  /** true = aktor przyjmuje wiele zapytań w jednym uruchomieniu (tablica). */
+  /** true = jedno uruchomienie obsługuje wiele pozycji. */
   batch: boolean;
-  queries(ctx: MediaContext): ApifyQuery[];
-  buildInput(queries: ApifyQuery[], ctx: MediaContext, maxItems: number): Rec;
+  /** Cennik (Apify Store, 8.12.2026) — do szacunku kosztu w panelu i limitu uruchomienia. */
+  pricing: { perRunUsd: number; perItemUsd: number; includedItemsPerQuery?: number; perQueryUsd?: number; minChargeUsd: number };
+  /** Pozycje nasłuchu obsługiwane przez ten tryb. */
+  select(watches: MediaSocialWatch[]): MediaSocialWatch[];
+  buildInput(watches: MediaSocialWatch[], ctx: MediaContext): Rec;
+  /** Pozycja, której dotyczy wynik (gdy nie da się ustalić — undefined). */
+  attribute(item: Rec, watches: MediaSocialWatch[]): MediaSocialWatch | undefined;
   mapItem(item: Rec): MediaItem | null;
+  /** Wynik to wpis własny konta (filtr słów kluczowych dla kont bez dziedziny). */
+  ownPosts?: boolean;
 };
 
-function phrasesThenDomains(ctx: MediaContext, domainTerm: (d: MediaContext["domains"][number]) => string | undefined) {
-  const out: ApifyQuery[] = [];
-  const seen = new Set<string>();
-  const push = (q: ApifyQuery) => {
-    const key = q.query.toLowerCase();
-    if (!q.query || seen.has(key)) return;
-    seen.add(key);
-    out.push(q);
-  };
-  for (const p of ctx.phrases) {
-    push({ query: p.phrase, domainSlugs: p.domainSlug ? [p.domainSlug] : [], matchedPhrases: [p.phrase] });
-  }
-  for (const d of ctx.domains) {
-    const term = domainTerm(d);
-    if (term) push({ query: term, domainSlugs: [d.slug], matchedPhrases: [] });
-  }
-  return out;
-}
+// --- Pomocnicze -------------------------------------------------------------------
 
 function isoDay(d: Date): string {
   return d.toISOString().slice(0, 10);
+}
+
+function sinceDay(ctx: MediaContext): string {
+  return isoDay(new Date(ctx.now.getTime() - Math.min(maxAgeDays(ctx.env), 7) * 86_400_000));
+}
+
+function maxLimit(watches: MediaSocialWatch[]): number {
+  return Math.max(1, ...watches.map((w) => watchLimit(w)));
+}
+
+const lc = (s: string | undefined) => (s ?? "").toLowerCase();
+
+/** Pozycja, której wartość (lub hashtag) występuje w tekście. */
+function byText(text: string | undefined, watches: MediaSocialWatch[]): MediaSocialWatch | undefined {
+  const t = lc(text);
+  if (!t) return undefined;
+  return watches.find((w) => (w.type === "hashtag" ? t.includes(`#${lc(watchHashtag(w))}`) : t.includes(lc(w.value))));
+}
+
+/** Slug z adresu LinkedIn/Facebook: ".../company/orlen/" -> "orlen". */
+export function urlSlug(url: string): string {
+  return lc(url.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop());
 }
 
 function base(platform: ApifyPlatform, id: string, url: string, text: string, rest: Partial<MediaItem>): MediaItem {
@@ -94,152 +121,342 @@ function base(platform: ApifyPlatform, id: string, url: string, text: string, re
   };
 }
 
-export const APIFY_ACTORS: Record<ApifyPlatform, ApifyActorDef> = {
-  facebook: {
+/** Zapytanie X (składnia wyszukiwania zaawansowanego) dla pozycji nasłuchu. */
+export function xSearchTerm(w: MediaSocialWatch): string {
+  const handle = watchHandle(w, "x");
+  if (w.type === "account") return handle ? `from:${handle} -filter:retweets` : "";
+  if (w.type === "hashtag") return `#${watchHashtag(w)} lang:pl -filter:retweets`;
+  if (w.type === "phrase") return `${watchSearchText(w)} lang:pl -filter:retweets`;
+  // Osoba / instytucja: wzmianki z nazwy + (jeśli znane konto) wzmianki konta i jego wpisy.
+  const parts = [watchSearchText(w), ...(handle ? [`@${handle}`, `from:${handle}`] : [])];
+  return `(${parts.join(" OR ")}) -filter:retweets`;
+}
+
+// --- Mapery wyników ------------------------------------------------------------------
+
+function mapTweet(t: Rec): MediaItem | null {
+  if (t.type && t.type !== "tweet") return null;
+  const id = str(t.id);
+  const text = str(pick(t, ["text", "fullText"])) ?? "";
+  const handle = str(pick(t, ["author.userName", "author.username"]));
+  const url = str(t.url) ?? (id ? `https://x.com/${handle ?? "i"}/status/${id}` : undefined);
+  if (!id || !url || !text) return null;
+  const name = str(pick(t, ["author.name"]));
+  return base("x", id, url.replace("://twitter.com/", "://x.com/"), text, {
+    author: name && handle ? `${name} (@${handle})` : handle ? `@${handle}` : name,
+    publishedAt: parseTimestamp(t.createdAt),
+    lang: str(t.lang),
+    metrics: cleanMetrics({
+      likes: num(t.likeCount),
+      shares: num(t.retweetCount),
+      replies: num(t.replyCount),
+      quotes: num(t.quoteCount),
+      views: num(t.viewCount),
+      bookmarks: num(t.bookmarkCount),
+    }),
+    raw: { id, via: "apify", searchTerm: str(pick(t, ["searchTerm", "searchQuery"])) },
+  });
+}
+
+function mapLinkedInPost(p: Rec): MediaItem | null {
+  if (str(p.type) && str(p.type) !== "post") return null;
+  const id = str(p.id);
+  const url = str(pick(p, ["linkedinUrl", "url", "postUrl"]));
+  const text = str(pick(p, ["content", "text"])) ?? "";
+  if (!id || !url || !text) return null;
+  return base("linkedin", id, url, text, {
+    author: str(pick(p, ["author.name", "authorName"])),
+    publisher: "LinkedIn",
+    publishedAt: parseTimestamp(pick(p, ["postedAt.timestamp", "postedAt.date", "postedAt", "createdAt"])),
+    metrics: cleanMetrics({
+      likes: num(pick(p, ["engagement.likes", "likes"])),
+      comments: num(pick(p, ["engagement.comments", "comments"])),
+      shares: num(pick(p, ["engagement.shares", "shares"])),
+    }),
+    raw: { id, via: "apify", authorUrl: str(pick(p, ["author.linkedinUrl"])), author: str(pick(p, ["author.publicIdentifier", "author.universalName"])) },
+  });
+}
+
+function mapFacebookPost(p: Rec): MediaItem | null {
+  const id = str(pick(p, ["postId", "post_id", "id"]));
+  const text = str(pick(p, ["postText", "text", "message", "content"])) ?? "";
+  const url = str(pick(p, ["url", "postUrl", "link"])) ?? (id ? `https://www.facebook.com/${id}` : undefined);
+  if (!id || !url || !text) return null;
+  return base("facebook", id, url, text, {
+    author: str(pick(p, ["author.name", "user.name", "authorName", "pageName"])),
+    publisher: "Facebook",
+    publishedAt: parseTimestamp(pick(p, ["timestamp", "time", "date", "createdAt"])),
+    metrics: cleanMetrics({
+      reactions: num(pick(p, ["reactionsCount", "reactions_count"])),
+      likes: num(pick(p, ["likes"])),
+      comments: num(pick(p, ["commentsCount", "comments_count", "comments"])),
+      shares: num(pick(p, ["sharesCount", "shares_count", "shares"])),
+    }),
+    raw: { id, via: "apify", page: str(pick(p, ["facebookUrl", "pageName"])) },
+  });
+}
+
+function mapInstagramPost(p: Rec): MediaItem | null {
+  const id = str(pick(p, ["id", "shortCode"]));
+  const shortCode = str(p.shortCode);
+  const url = str(p.url) ?? (shortCode ? `https://www.instagram.com/p/${shortCode}/` : undefined);
+  const caption = str(p.caption) ?? "";
+  if (!id || !url) return null;
+  const username = str(p.ownerUsername);
+  const name = str(p.ownerFullName);
+  const likes = num(p.likesCount);
+  return base("instagram", id, url, caption || `Instagram @${username ?? id}`, {
+    summary: truncate(caption, 1000),
+    author: name && username ? `${name} (@${username})` : username ? `@${username}` : name,
+    publisher: "Instagram",
+    publishedAt: parseTimestamp(p.timestamp),
+    // likesCount = -1 => autor ukrył licznik polubień.
+    metrics: cleanMetrics({
+      likes: likes !== undefined && likes >= 0 ? likes : undefined,
+      comments: num(p.commentsCount),
+      views: num(pick(p, ["videoPlayCount", "igPlayCount", "videoViewCount"])),
+    }),
+    raw: { id, shortCode, via: "apify", owner: username, hashtags: Array.isArray(p.hashtags) ? p.hashtags.slice(0, 20) : undefined },
+  });
+}
+
+function mapTikTok(v: Rec): MediaItem | null {
+  if (v.errorCode || v.error) return null;
+  const id = str(v.id);
+  const handle = str(pick(v, ["authorMeta.name", "author.uniqueId"]));
+  const url = str(pick(v, ["webVideoUrl", "url"])) ?? (id && handle ? `https://www.tiktok.com/@${handle}/video/${id}` : undefined);
+  const text = str(pick(v, ["text", "desc", "caption"])) ?? "";
+  if (!id || !url) return null;
+  const nick = str(pick(v, ["authorMeta.nickName", "authorMeta.nickname"]));
+  return base("tiktok", id, url, text || `TikTok @${handle ?? id}`, {
+    summary: truncate(text, 1000),
+    author: nick && handle ? `${nick} (@${handle})` : handle ? `@${handle}` : nick,
+    publisher: "TikTok",
+    publishedAt: parseTimestamp(pick(v, ["createTimeISO", "createTime"])),
+    metrics: cleanMetrics({ views: num(v.playCount), likes: num(v.diggCount), shares: num(v.shareCount), comments: num(v.commentCount) }),
+    raw: { id, via: "apify", searchQuery: str(v.searchQuery), input: str(v.input) },
+  });
+}
+
+// --- Tryby (aktory) --------------------------------------------------------------------
+
+const searchOnly = (ws: MediaSocialWatch[]) => ws.filter(isSearchWatch);
+const withHandle = (platform: SocialPlatform, re?: RegExp) => (ws: MediaSocialWatch[]) =>
+  ws.filter((w) => {
+    const h = watchHandle(w, platform);
+    return Boolean(h && (!re || re.test(h)));
+  });
+
+export const APIFY_MODES: ApifyMode[] = [
+  {
+    id: "x",
+    platform: "x",
+    label: "X (Apify)",
+    defaultActor: "apidojo/twitter-scraper-lite",
+    batch: true,
+    pricing: { perRunUsd: 0, perQueryUsd: 0.016, includedItemsPerQuery: 40, perItemUsd: 0.0004, minChargeUsd: 0.02 },
+    select: (ws) => ws.filter((w) => xSearchTerm(w) !== ""),
+    buildInput: (ws, ctx) => ({
+      searchTerms: ws.map(xSearchTerm),
+      sort: "Latest",
+      maxItems: ws.reduce((s, w) => s + watchLimit(w), 0),
+      start: sinceDay(ctx),
+      includeSearchTerms: true,
+    }),
+    attribute: (item, ws) => {
+      const term = str(pick(item, ["searchTerm", "searchQuery", "query"]));
+      return (term ? ws.find((w) => xSearchTerm(w) === term) : undefined) ?? (ws.length === 1 ? ws[0] : byText(str(item.text), ws));
+    },
+    mapItem: mapTweet,
+  },
+  {
+    id: "linkedin_search",
+    platform: "linkedin",
+    label: "LinkedIn – wyszukiwanie (Apify)",
+    defaultActor: "harvestapi/linkedin-post-search",
+    batch: true,
+    pricing: { perRunUsd: 0.00005, perItemUsd: 0.002, minChargeUsd: 0.01 },
+    select: searchOnly,
+    buildInput: (ws) => ({
+      searchQueries: ws.map((w) => watchSearchText(w).slice(0, 300)),
+      maxPosts: maxLimit(ws),
+      postedLimit: "week",
+      sortBy: "date",
+    }),
+    // Wynik nie zawiera zapytania — przypisanie po treści (hashtag / nazwa w tekście).
+    attribute: (item, ws) => (ws.length === 1 ? ws[0] : byText(str(pick(item, ["content", "text"])), ws)),
+    mapItem: mapLinkedInPost,
+  },
+  {
+    id: "linkedin_profile",
+    platform: "linkedin",
+    label: "LinkedIn – wpisy osób (Apify)",
+    defaultActor: "harvestapi/linkedin-profile-posts",
+    batch: true,
+    ownPosts: true,
+    pricing: { perRunUsd: 0.00005, perItemUsd: 0.002, minChargeUsd: 0.002 },
+    select: withHandle("linkedin", /linkedin\.com\/in\//i),
+    buildInput: (ws) => ({
+      targetUrls: ws.map((w) => watchHandle(w, "linkedin")!),
+      maxPosts: maxLimit(ws),
+      postedLimit: "week",
+      includeReposts: false,
+    }),
+    attribute: (item, ws) => {
+      const who = lc(str(pick(item, ["author.publicIdentifier", "author.universalName"])));
+      return ws.find((w) => who && urlSlug(watchHandle(w, "linkedin")!) === who) ?? (ws.length === 1 ? ws[0] : undefined);
+    },
+    mapItem: mapLinkedInPost,
+  },
+  {
+    id: "linkedin_company",
+    platform: "linkedin",
+    label: "LinkedIn – wpisy firm i instytucji (Apify)",
+    defaultActor: "harvestapi/linkedin-company-posts",
+    batch: true,
+    ownPosts: true,
+    pricing: { perRunUsd: 0.00005, perItemUsd: 0.002, minChargeUsd: 0.002 },
+    select: withHandle("linkedin", /linkedin\.com\/(company|school|showcase)\//i),
+    buildInput: (ws) => ({
+      targetUrls: ws.map((w) => watchHandle(w, "linkedin")!),
+      maxPosts: maxLimit(ws),
+      postedLimit: "week",
+      includeReposts: false,
+    }),
+    attribute: (item, ws) => {
+      const who = lc(str(pick(item, ["author.universalName", "author.publicIdentifier"])));
+      const url = lc(str(pick(item, ["author.linkedinUrl"])));
+      return (
+        ws.find((w) => {
+          const slug = urlSlug(watchHandle(w, "linkedin")!);
+          return (who && slug === who) || (url && url.includes(`/${slug}`));
+        }) ?? (ws.length === 1 ? ws[0] : undefined)
+      );
+    },
+    mapItem: mapLinkedInPost,
+  },
+  {
+    id: "facebook_search",
     platform: "facebook",
-    label: "Facebook (Apify)",
+    label: "Facebook – wyszukiwanie (Apify)",
     defaultActor: "scraper_one/facebook-posts-search",
     batch: false,
-    queries: (ctx) => phrasesThenDomains(ctx, (d) => domainQueryTerms(d)[0]),
-    buildInput: ([q], ctx, maxItems) => {
-      const days = Math.min(maxAgeDays(ctx.env), 7);
-      return {
-        query: q.query.slice(0, 100),
-        resultsCount: maxItems,
-        searchType: "latest",
-        startDate: isoDay(new Date(ctx.now.getTime() - days * 86_400_000)),
-        endDate: isoDay(ctx.now),
-      };
-    },
-    mapItem: (p) => {
-      const id = str(pick(p, ["postId", "post_id", "id"]));
-      const text = str(pick(p, ["postText", "text", "message", "content"])) ?? "";
-      const url = str(pick(p, ["url", "postUrl", "link"])) ?? (id ? `https://www.facebook.com/${id}` : undefined);
-      if (!id || !url || !text) return null;
-      return base("facebook", id, url, text, {
-        author: str(pick(p, ["author.name", "authorName", "user.name", "pageName"])),
-        publisher: "Facebook",
-        publishedAt: parseTimestamp(pick(p, ["timestamp", "time", "date", "createdAt"])),
-        metrics: cleanMetrics({
-          reactions: num(pick(p, ["reactionsCount", "reactions_count", "likes"])),
-          comments: num(pick(p, ["commentsCount", "comments_count", "comments"])),
-          shares: num(pick(p, ["sharesCount", "shares_count", "shares"])),
-        }),
-        raw: { id, via: "apify", searchQuery: str(pick(p, ["query", "searchQuery"])) },
-      });
-    },
+    pricing: { perRunUsd: 0.00005, perItemUsd: 0.004, minChargeUsd: 0.004 },
+    select: searchOnly,
+    buildInput: ([w], ctx) => ({
+      query: watchSearchText(w, false).slice(0, 100),
+      resultsCount: watchLimit(w),
+      searchType: "latest",
+      startDate: sinceDay(ctx),
+      endDate: isoDay(ctx.now),
+    }),
+    attribute: (_item, ws) => ws[0],
+    mapItem: mapFacebookPost,
   },
-  instagram: {
+  {
+    id: "facebook_pages",
+    platform: "facebook",
+    label: "Facebook – wpisy stron (Apify)",
+    defaultActor: "apify/facebook-posts-scraper",
+    batch: true,
+    ownPosts: true,
+    pricing: { perRunUsd: 0.001, perItemUsd: 0.004, minChargeUsd: 0.0062 },
+    select: withHandle("facebook", /facebook\.com\//i),
+    buildInput: (ws, ctx) => ({
+      startUrls: ws.map((w) => ({ url: watchHandle(w, "facebook")! })),
+      resultsLimit: maxLimit(ws),
+      onlyPostsNewerThan: sinceDay(ctx),
+    }),
+    attribute: (item, ws) => {
+      const page = urlSlug(str(pick(item, ["facebookUrl", "inputUrl"])) ?? "");
+      const name = lc(str(item.pageName));
+      return ws.find((w) => {
+        const slug = urlSlug(watchHandle(w, "facebook")!);
+        return slug === page || slug === name;
+      }) ?? (ws.length === 1 ? ws[0] : undefined);
+    },
+    mapItem: mapFacebookPost,
+  },
+  {
+    id: "instagram_hashtag",
     platform: "instagram",
-    label: "Instagram (Apify)",
+    label: "Instagram – hashtagi (Apify)",
     defaultActor: "apify/instagram-hashtag-scraper",
     batch: true,
-    queries: (ctx) =>
-      phrasesThenDomains(ctx, (d) => domainHashtags(d)[0])
-        .map((q) => ({ ...q, query: toHashtag(q.query) }))
-        .filter((q) => q.query.length >= 2),
-    buildInput: (qs, _ctx, maxItems) => ({
-      hashtags: qs.map((q) => q.query),
+    pricing: { perRunUsd: 0, perItemUsd: 0.0023, minChargeUsd: 0.0026 },
+    // Instagram wyszukuje po hashtagach — fraza/osoba zamieniana na hashtag ("Ministerstwo Zdrowia" -> #ministerstwozdrowia).
+    select: (ws) => searchOnly(ws).filter((w) => watchHashtag(w).length >= 2),
+    buildInput: (ws) => ({
+      hashtags: ws.map((w) => lc(watchHashtag(w))),
       resultsType: "posts",
-      resultsLimit: Math.max(1, Math.floor(maxItems / Math.max(1, qs.length))),
+      resultsLimit: maxLimit(ws),
     }),
-    mapItem: (p) => {
-      const id = str(pick(p, ["id", "shortCode"]));
-      const shortCode = str(p.shortCode);
-      const url = str(p.url) ?? (shortCode ? `https://www.instagram.com/p/${shortCode}/` : undefined);
-      const caption = str(p.caption) ?? "";
-      if (!id || !url) return null;
-      const username = str(p.ownerUsername);
-      const name = str(p.ownerFullName);
-      const likes = num(p.likesCount);
-      return base("instagram", id, url, caption || `Instagram @${username ?? id}`, {
-        summary: truncate(caption, 1000),
-        author: name && username ? `${name} (@${username})` : username ? `@${username}` : name,
-        publisher: "Instagram",
-        publishedAt: parseTimestamp(p.timestamp),
-        // likesCount = -1 => autor ukrył licznik polubień.
-        metrics: cleanMetrics({
-          likes: likes !== undefined && likes >= 0 ? likes : undefined,
-          comments: num(p.commentsCount),
-          views: num(pick(p, ["videoPlayCount", "igPlayCount"])),
-        }),
-        raw: { id, shortCode, via: "apify", hashtags: Array.isArray(p.hashtags) ? p.hashtags.slice(0, 20) : undefined },
-      });
+    attribute: (item, ws) => {
+      const input = lc(str(item.inputUrl));
+      const tags = Array.isArray(item.hashtags) ? item.hashtags.map((t) => lc(String(t))) : [];
+      return (
+        ws.find((w) => input.endsWith(`/tags/${lc(watchHashtag(w))}`)) ??
+        ws.find((w) => tags.includes(lc(watchHashtag(w)))) ??
+        (ws.length === 1 ? ws[0] : undefined)
+      );
     },
+    mapItem: mapInstagramPost,
   },
-  tiktok: {
+  {
+    id: "instagram_profile",
+    platform: "instagram",
+    label: "Instagram – wpisy kont (Apify)",
+    defaultActor: "apify/instagram-post-scraper",
+    batch: true,
+    ownPosts: true,
+    pricing: { perRunUsd: 0, perItemUsd: 0.0015, minChargeUsd: 0.005 },
+    select: withHandle("instagram"),
+    buildInput: (ws, ctx) => ({
+      username: ws.map((w) => watchHandle(w, "instagram")!),
+      resultsLimit: maxLimit(ws),
+      onlyPostsNewerThan: sinceDay(ctx),
+      dataDetailLevel: "basicData",
+    }),
+    attribute: (item, ws) =>
+      ws.find((w) => lc(watchHandle(w, "instagram")) === lc(str(item.ownerUsername))) ?? (ws.length === 1 ? ws[0] : undefined),
+    mapItem: mapInstagramPost,
+  },
+  {
+    id: "tiktok",
     platform: "tiktok",
     label: "TikTok (Apify)",
     defaultActor: "clockworks/tiktok-scraper",
     batch: true,
-    queries: (ctx) => phrasesThenDomains(ctx, (d) => domainQueryTerms(d)[0]),
-    buildInput: (qs, _ctx, maxItems) => ({
-      searchQueries: qs.map((q) => q.query),
-      resultsPerPage: Math.max(1, Math.floor(maxItems / Math.max(1, qs.length))),
+    pricing: { perRunUsd: 0.001, perItemUsd: 0.003, minChargeUsd: 0.5 },
+    select: (ws) => ws.filter((w) => isSearchWatch(w) || watchHandle(w, "tiktok")),
+    buildInput: (ws) => ({
+      hashtags: ws.filter((w) => w.type === "hashtag").map((w) => watchHashtag(w)),
+      searchQueries: ws.filter((w) => isSearchWatch(w) && w.type !== "hashtag").map((w) => w.value),
+      profiles: ws.map((w) => watchHandle(w, "tiktok")).filter((h): h is string => Boolean(h)),
+      resultsPerPage: maxLimit(ws),
+      profileSorting: "latest",
+      excludePinnedPosts: true,
     }),
-    mapItem: (v) => {
-      if (v.errorCode) return null;
-      const id = str(v.id);
-      const handle = str(pick(v, ["authorMeta.name", "author.uniqueId", "author"]));
-      const url = str(pick(v, ["webVideoUrl", "url"])) ?? (id && handle ? `https://www.tiktok.com/@${handle}/video/${id}` : undefined);
-      const text = str(pick(v, ["text", "desc", "caption"])) ?? "";
-      if (!id || !url) return null;
-      const nick = str(pick(v, ["authorMeta.nickName", "authorMeta.nickname"]));
-      return base("tiktok", id, url, text || `TikTok @${handle ?? id}`, {
-        summary: truncate(text, 1000),
-        author: nick && handle ? `${nick} (@${handle})` : handle ? `@${handle}` : nick,
-        publisher: "TikTok",
-        publishedAt: parseTimestamp(pick(v, ["createTimeISO", "createTime"])),
-        metrics: cleanMetrics({
-          views: num(v.playCount),
-          likes: num(v.diggCount),
-          shares: num(v.shareCount),
-          comments: num(v.commentCount),
-        }),
-        raw: { id, via: "apify", searchQuery: str(v.searchQuery) },
-      });
+    attribute: (item, ws) => {
+      const q = lc(str(pick(item, ["searchQuery", "input"])));
+      const author = lc(str(pick(item, ["authorMeta.name"])));
+      return (
+        ws.find((w) => q && (lc(w.value) === q || lc(watchHashtag(w)) === q || lc(watchHandle(w, "tiktok")) === q)) ??
+        ws.find((w) => author && lc(watchHandle(w, "tiktok")) === author) ??
+        (ws.length === 1 ? ws[0] : byText(str(item.text), ws))
+      );
     },
+    mapItem: mapTikTok,
   },
-  linkedin: {
-    platform: "linkedin",
-    label: "LinkedIn (Apify)",
-    defaultActor: "harvestapi/linkedin-post-search",
-    batch: true,
-    queries: (ctx) => phrasesThenDomains(ctx, (d) => domainQueryTerms(d)[0]),
-    buildInput: (qs, _ctx, maxItems) => ({
-      searchQueries: qs.map((q) => q.query.slice(0, 500)),
-      maxPosts: Math.max(1, Math.floor(maxItems / Math.max(1, qs.length))),
-      postedLimit: "week",
-      sortBy: "date",
-    }),
-    mapItem: (p) => {
-      if (str(p.type) && str(p.type) !== "post") return null;
-      const id = str(p.id);
-      const url = str(pick(p, ["linkedinUrl", "url", "postUrl"]));
-      const text = str(pick(p, ["content", "text"])) ?? "";
-      if (!id || !url || !text) return null;
-      return base("linkedin", id, url, text, {
-        author: str(pick(p, ["author.name", "authorName"])),
-        publisher: "LinkedIn",
-        publishedAt: parseTimestamp(pick(p, ["postedAt.timestamp", "postedAt.date", "postedAt", "createdAt"])),
-        metrics: cleanMetrics({
-          likes: num(pick(p, ["engagement.likes", "likes"])),
-          comments: num(pick(p, ["engagement.comments", "comments"])),
-          shares: num(pick(p, ["engagement.shares", "shares"])),
-        }),
-        raw: { id, via: "apify", authorUrl: str(pick(p, ["author.linkedinUrl"])), searchQuery: str(p.query) },
-      });
-    },
-  },
-};
+];
 
-// --- Konfiguracja -----------------------------------------------------------------
+// --- Konfiguracja i plan --------------------------------------------------------------
 
-export function enabledApifyPlatforms(env: NodeJS.ProcessEnv): ApifyActorDef[] {
+export function enabledApifyPlatforms(env: NodeJS.ProcessEnv): ApifyPlatform[] {
   const raw = envList("APIFY_PLATFORMS", env).map((s) => s.toLowerCase());
   const ids = raw.length > 0 ? raw : APIFY_DEFAULT_PLATFORMS;
   if (ids.length === 1 && ["-", "off", "none", "0"].includes(ids[0])) return [];
-  return [...new Set(ids)].filter((id): id is ApifyPlatform => id in APIFY_ACTORS).map((id) => APIFY_ACTORS[id]);
+  return [...new Set(ids)].filter((id): id is ApifyPlatform => (APIFY_DEFAULT_PLATFORMS as string[]).includes(id));
 }
 
 /** Id aktora w ścieżce API: "owner/name" => "owner~name". */
@@ -247,56 +464,107 @@ export function apifyActorPath(actor: string): string {
   return actor.trim().replace("/", "~");
 }
 
-export function apifyActorId(def: ApifyActorDef, env: NodeJS.ProcessEnv): string {
-  const override = env[`APIFY_ACTOR_${def.platform.toUpperCase()}`]?.trim();
-  return override && /^[A-Za-z0-9][A-Za-z0-9_.-]*([/~][A-Za-z0-9][A-Za-z0-9_.-]*)?$/.test(override) ? override : def.defaultActor;
+const ACTOR_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*([/~][A-Za-z0-9][A-Za-z0-9_.-]*)?$/;
+
+/** Aktor trybu: APIFY_ACTOR_<TRYB> (np. APIFY_ACTOR_LINKEDIN_PROFILE); dla pierwszego trybu platformy także APIFY_ACTOR_<PLATFORMA>. */
+export function apifyActorId(mode: Pick<ApifyMode, "id" | "platform" | "defaultActor">, env: NodeJS.ProcessEnv): string {
+  const primary = APIFY_MODES.find((m) => m.platform === mode.platform)?.id === mode.id;
+  const keys = [`APIFY_ACTOR_${mode.id.toUpperCase()}`, ...(primary ? [`APIFY_ACTOR_${mode.platform.toUpperCase()}`] : [])];
+  for (const k of keys) {
+    const v = env[k]?.trim();
+    if (v && ACTOR_RE.test(v)) return v;
+  }
+  return mode.defaultActor;
 }
 
-/** Limit uruchomień aktorów na przebieg, dzielony równo między platformy (reszta dla pierwszych). */
-export function allocateApifyRuns(defs: ApifyActorDef[], env: NodeJS.ProcessEnv): Map<ApifyPlatform, number> {
-  const total = envInt("APIFY_MAX_RUNS_PER_RUN", 4, env);
-  const out = new Map<ApifyPlatform, number>();
-  defs.forEach((d, i) => {
-    out.set(d.platform, defs.length ? Math.floor(total / defs.length) + (i < total % defs.length ? 1 : 0) : 0);
-  });
+export type ApifyRunPlan = { mode: ApifyMode; actor: string; watches: MediaSocialWatch[]; input: Rec; maxItems: number; estimateUsd: number };
+
+/** Szacowany koszt uruchomienia (USD) wg cennika trybu. */
+export function estimateRunUsd(mode: ApifyMode, watches: MediaSocialWatch[], items: number): number {
+  const p = mode.pricing;
+  const queries = watches.length;
+  const paidItems = p.includedItemsPerQuery ? Math.max(0, items - p.includedItemsPerQuery * queries) : items;
+  return p.perRunUsd + (p.perQueryUsd ?? 0) * queries + p.perItemUsd * paidItems;
+}
+
+function chunk<T>(list: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
   return out;
 }
 
-/** Dzieli zapytania na uruchomienia aktora (aktory "batch" — jedno uruchomienie na wszystkie). */
-export function planApifyRuns(def: ApifyActorDef, ctx: MediaContext, runs: number): ApifyQuery[][] {
-  const queries = def.queries(ctx);
-  if (runs <= 0 || queries.length === 0) return [];
-  if (!def.batch) return queries.slice(0, runs).map((q) => [q]);
-  const perRun = Math.ceil(Math.min(queries.length, envInt("APIFY_MAX_QUERIES_PER_ACTOR_RUN", 10, ctx.env) * runs) / runs);
-  const plan: ApifyQuery[][] = [];
-  for (let i = 0; i < runs && i * perRun < queries.length; i++) plan.push(queries.slice(i * perRun, (i + 1) * perRun));
-  return plan;
+/**
+ * Plan uruchomień aktorów na przebieg: tylko pozycje nasłuchu włączone dla platformy,
+ * w granicach limitów uruchomień i kosztu. Zwraca też pozycje pominięte z powodu limitu.
+ */
+export function planApifyRuns(ctx: MediaContext): { plans: ApifyRunPlan[]; skipped: { platform: ApifyPlatform; note: string }[] } {
+  const env = ctx.env;
+  const maxRuns = envInt("APIFY_MAX_RUNS_PER_RUN", 8, env);
+  const maxItemsCap = Math.max(1, envInt("APIFY_MAX_ITEMS", 100, env));
+  const maxCharge = Number(env.APIFY_MAX_CHARGE_USD?.trim() || "0.25");
+  const maxTotal = Number(env.APIFY_MAX_USD_PER_RUN?.trim() || "1");
+  const perRunQueries = Math.max(1, envInt("APIFY_MAX_QUERIES_PER_ACTOR_RUN", 10, env));
+  const platforms = enabledApifyPlatforms(env);
+  const plans: ApifyRunPlan[] = [];
+  const skippedNotes: { platform: ApifyPlatform; note: string }[] = [];
+  let budget = Number.isFinite(maxTotal) ? maxTotal : 1;
+
+  for (const mode of APIFY_MODES) {
+    if (!platforms.includes(mode.platform)) continue;
+    const selected = mode.select(watchesFor(ctx, mode.platform));
+    if (selected.length === 0) continue;
+    const groups = mode.batch ? chunk(selected, perRunQueries) : selected.map((w) => [w]);
+    for (const group of groups) {
+      const label = `${mode.label}: ${group.map((w) => w.value).join(", ")}`;
+      if (mode.pricing.minChargeUsd > maxCharge) {
+        skippedNotes.push({ platform: mode.platform, note: `${label} — minimalna opłata aktora ${mode.pricing.minChargeUsd} USD > APIFY_MAX_CHARGE_USD=${maxCharge}` });
+        continue;
+      }
+      if (plans.length >= maxRuns) {
+        skippedNotes.push({ platform: mode.platform, note: `${label} — limit uruchomień (APIFY_MAX_RUNS_PER_RUN=${maxRuns})` });
+        continue;
+      }
+      const wanted = group.reduce((s, w) => s + watchLimit(w), 0);
+      const maxItems = Math.min(maxItemsCap, wanted);
+      const estimate = Math.min(maxCharge, estimateRunUsd(mode, group, maxItems));
+      if (estimate > budget + 1e-9) {
+        skippedNotes.push({ platform: mode.platform, note: `${label} — limit kosztu przebiegu (APIFY_MAX_USD_PER_RUN=${maxTotal})` });
+        continue;
+      }
+      budget -= estimate;
+      plans.push({ mode, actor: apifyActorId(mode, env), watches: group, input: mode.buildInput(group, ctx), maxItems, estimateUsd: estimate });
+    }
+  }
+  return { plans, skipped: skippedNotes };
 }
 
-/** Przypisuje wynik do zapytania (pole searchQuery/query/hashtag aktora), jeśli da się je ustalić. */
-export function attributeToQuery(item: Rec, queries: ApifyQuery[]): ApifyQuery | undefined {
-  if (queries.length === 1) return queries[0];
-  const q = str(pick(item, ["searchQuery", "query", "input", "hashtag"]))?.toLowerCase().replace(/^#/, "");
-  return q ? queries.find((x) => x.query.toLowerCase() === q) : undefined;
-}
-
-export function mapApifyItems(def: ApifyActorDef, items: unknown, queries: ApifyQuery[]): MediaItem[] {
+/** Mapuje wyniki aktora na wzmianki, przypisuje pozycje nasłuchu i przycina do ich limitów. */
+export function mapApifyItems(mode: ApifyMode, items: unknown, watches: MediaSocialWatch[]): MediaItem[] {
   if (!Array.isArray(items)) return [];
-  return items.filter(isRec).flatMap((raw) => {
-    const item = def.mapItem(raw);
+  const perWatch = new Map<string, number>();
+  return items.filter(isRec).flatMap((raw): MediaItem[] => {
+    const item = mode.mapItem(raw);
     if (!item) return [];
-    const q = attributeToQuery(raw, queries);
-    return [{ ...item, domainSlugs: q?.domainSlugs ?? [], matchedPhrases: q?.matchedPhrases ?? [] }];
+    const w = mode.attribute(raw, watches);
+    if (!w) {
+      // Nie wiadomo, której pozycji dotyczy wynik — zostaje tylko, jeśli pasuje do słów kluczowych.
+      return [{ ...item, domainSlugs: [], matchedPhrases: [], requireRelevance: true, alert: false, region: "pl" }];
+    }
+    const n = (perWatch.get(w.id) ?? 0) + 1;
+    perWatch.set(w.id, n);
+    if (n > watchLimit(w)) return [];
+    const ownPosts = Boolean(mode.ownPosts) || (w.type === "account");
+    return [{ ...item, ...watchMeta(w, { ownPosts }) }];
   });
 }
 
 /** Jedno synchroniczne uruchomienie aktora (bez ponowień — wyniki są płatne). */
-export async function runApifyActor(actor: string, input: Rec, env: NodeJS.ProcessEnv): Promise<unknown> {
+export async function runApifyActor(actor: string, input: Rec, env: NodeJS.ProcessEnv, maxItems?: number): Promise<unknown> {
   const token = env.APIFY_TOKEN?.trim();
   if (!token) throw new Error("Brak APIFY_TOKEN");
   const params = new URLSearchParams({
     timeout: String(envInt("APIFY_TIMEOUT_SECS", 120, env)),
-    maxItems: String(envInt("APIFY_MAX_ITEMS", 50, env)),
+    maxItems: String(maxItems ?? envInt("APIFY_MAX_ITEMS", 100, env)),
     clean: "true",
   });
   const charge = env.APIFY_MAX_CHARGE_USD?.trim() || "0.25";
@@ -316,6 +584,7 @@ export async function runApifyActor(actor: string, input: Rec, env: NodeJS.Proce
       const hint =
         err.status === 401 ? " (nieprawidłowy APIFY_TOKEN)" :
         err.status === 402 ? " (brak środków lub limit planu Apify)" :
+        err.status === 403 ? " (aktor wymaga płatnego planu Apify lub brak uprawnień)" :
         err.status === 404 ? " (nieznany aktor — sprawdź APIFY_ACTOR_*)" :
         err.status === 408 ? " (aktor nie zakończył się w limicie czasu)" : "";
       throw new Error(`Apify HTTP ${err.status}${hint}`);
@@ -326,48 +595,61 @@ export async function runApifyActor(actor: string, input: Rec, env: NodeJS.Proce
 }
 
 export async function runApifyPlatform(
-  def: ApifyActorDef,
+  platform: ApifyPlatform,
+  plans: ApifyRunPlan[],
   ctx: MediaContext,
-  runs: number,
   execute: typeof runApifyActor = runApifyActor,
-): Promise<{ items: MediaItem[]; errors: string[]; runs: number }> {
-  const actor = apifyActorId(def, ctx.env);
-  const plan = planApifyRuns(def, ctx, runs);
-  const maxItems = envInt("APIFY_MAX_ITEMS", 50, ctx.env);
+): Promise<{ items: MediaItem[]; errors: string[]; runs: number; estimateUsd: number }> {
   const items: MediaItem[] = [];
   const errors: string[] = [];
-  let done = 0;
-  for (const queries of plan) {
-    done++;
+  let runs = 0;
+  let estimateUsd = 0;
+  for (const plan of plans.filter((p) => p.mode.platform === platform)) {
+    runs++;
+    estimateUsd += plan.estimateUsd;
     try {
-      const data = await execute(actor, def.buildInput(queries, ctx, maxItems), ctx.env);
-      items.push(...mapApifyItems(def, data, queries));
+      const data = await execute(plan.actor, plan.input, ctx.env, plan.maxItems);
+      items.push(...mapApifyItems(plan.mode, data, plan.watches));
     } catch (err) {
-      errors.push(`${queries.map((q) => q.query).join(", ")}: ${errorMessage(err)}`);
-      if (/HTTP (401|402|404)/.test(errorMessage(err))) break;
+      errors.push(`${plan.mode.label}: ${errorMessage(err)}`);
+      if (/HTTP (401|402)/.test(errorMessage(err))) break;
     }
   }
   const maxAge = maxAgeDays(ctx.env);
-  return { items: items.filter((i) => isFresh(i.publishedAt, ctx.now, maxAge)), errors, runs: done };
+  return { items: items.filter((i) => isFresh(i.publishedAt, ctx.now, maxAge)), errors, runs, estimateUsd };
 }
 
-/** Jeden konektor na platformę (osobny IngestionLog), np. "apify:facebook". */
+const PLATFORM_LABEL: Record<ApifyPlatform, string> = {
+  x: "X / Twitter (Apify)",
+  linkedin: "LinkedIn (Apify)",
+  facebook: "Facebook (Apify)",
+  instagram: "Instagram (Apify)",
+  tiktok: "TikTok (Apify)",
+};
+
+/** Jeden konektor na platformę (osobny IngestionLog), np. "apify:linkedin". */
 export function apifyConnectors(env: NodeJS.ProcessEnv = process.env): MediaConnector[] {
-  return enabledApifyPlatforms(env).map((def) => ({
-    id: `apify:${def.platform}`,
-    label: def.label,
+  return enabledApifyPlatforms(env).map((platform) => ({
+    id: `apify:${platform}`,
+    label: PLATFORM_LABEL[platform],
     sourceType: "SOCIAL",
     checkConfig: (e) => (e.APIFY_TOKEN?.trim() ? null : "Brak APIFY_TOKEN"),
     async run(ctx) {
       if (!ctx.env.APIFY_TOKEN?.trim()) return skipped("Brak APIFY_TOKEN");
-      const runs = allocateApifyRuns(enabledApifyPlatforms(ctx.env), ctx.env).get(def.platform) ?? 0;
-      if (runs === 0) return skipped("Limit uruchomień Apify na ten przebieg wynosi 0");
-      const result = await runApifyPlatform(def, ctx, runs);
+      const { plans, skipped: skippedNotes } = planApifyRuns(ctx);
+      const mine = plans.filter((p) => p.mode.platform === platform);
+      const notes = skippedNotes.filter((n) => n.platform === platform).map((n) => n.note);
+      if (mine.length === 0) {
+        return skipped(
+          notes.length ? summarizeErrors(notes)! : `Brak pozycji nasłuchu social z platformą ${platform} (panel admina → Frazy)`,
+        );
+      }
+      const result = await runApifyPlatform(platform, mine, ctx);
       return {
         items: result.items,
         isFallback: false,
-        errorMessage: summarizeErrors(result.errors),
-        note: `${result.runs} uruchomień aktora ${apifyActorId(def, ctx.env)}`,
+        errorMessage: summarizeErrors([...result.errors, ...notes]),
+        note: `${result.runs} uruchomień aktorów, szac. koszt ≤ ${result.estimateUsd.toFixed(3)} USD`,
       };
     },
   }));

@@ -136,4 +136,44 @@ describe.skipIf(!hasTestDb)("ingestMedia() — zapis, deduplikacja, klasyfikacja
     const other = await getMediaItems({ role: "CLIENT", clientId: null }, { page: 1 });
     expect(other.total).toBe(0);
   });
+
+  it("nasłuch social: kontekst z SocialWatch, alerty tylko dla pozycji klienta, widoczność klienta, region", async () => {
+    const { loadMediaContext } = await import("../../src/lib/media/ingest");
+    const client = await prisma.client.create({ data: { name: "Klient S", slug: "klient-s" } });
+    const energia = await prisma.domain.findUniqueOrThrow({ where: { slug: "energetyka-i-klimat" } });
+    await prisma.socialWatch.createMany({
+      data: [
+        { type: "institution", value: "Ministerstwo Zdrowia", handles: { x: "@MZ_GOV_PL", foo: "x" }, platforms: ["x", "nieznana"], domainId: energia.id },
+        { type: "person", value: "Jan Kowalski", platforms: ["linkedin"], clientId: client.id, maxResults: 5 },
+        { type: "hashtag", value: "wstrzymany", platforms: ["x"], active: false },
+      ],
+    });
+    const ctx = await loadMediaContext({} as NodeJS.ProcessEnv);
+    expect(ctx.socialWatches?.map((w) => [w.value, w.platforms, w.handles, w.clientName])).toEqual([
+      ["Ministerstwo Zdrowia", ["x"], { x: "MZ_GOV_PL" }, null],
+      ["Jan Kowalski", ["linkedin"], {}, "Klient S"],
+    ]);
+
+    const post = (id: string, phrase: string, alert: boolean) => ({
+      platform: "linkedin", sourceType: "SOCIAL" as const, externalId: `linkedin:${id}`, url: `https://www.linkedin.com/posts/${id}`,
+      title: `Wpis ${id}`, matchedPhrases: [phrase], requireRelevance: false, alert, region: "pl" as const, publishedAt: now,
+    });
+    await ingestMedia({
+      env: {} as NodeJS.ProcessEnv,
+      connectors: [
+        fake("apify:linkedin", [post("a", "Ministerstwo Zdrowia", false), post("b", "Jan Kowalski", true)]),
+        fake("rss-eu", [article({ platform: "rss:eu", externalId: "url:eu1", url: "https://eu.test/1", region: "eu", lang: "en", requireRelevance: false })]),
+      ],
+    });
+    // Alert tylko dla wpisu z pozycji klienta.
+    const events = await prisma.itemEvent.findMany({ include: { item: true } });
+    expect(events.map((e) => e.item.externalId)).toEqual(["linkedin:b"]);
+    // Klient widzi wpis ze swojej pozycji (bez dziedzin), zespół — wszystko; region domyślnie PL.
+    const seen = await getMediaItems({ role: "CLIENT", clientId: client.id }, { page: 1 });
+    expect(seen.items.map((i) => i.externalId)).toEqual(["linkedin:b"]);
+    const staffPl = await getMediaItems({ role: "AGENCY", clientId: null }, { page: 1, region: "pl" });
+    expect(staffPl.total).toBe(2);
+    const staffEu = await getMediaItems({ role: "AGENCY", clientId: null }, { page: 1, region: "eu" });
+    expect(staffEu.items.map((i) => [i.region, i.lang])).toEqual([["eu", "en"]]);
+  });
 });
