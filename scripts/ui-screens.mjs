@@ -124,6 +124,12 @@ const PAGES = [
   ["szukaj", "/szukaj?q=ceny%20energii%20dla%20firm"],
   ["social", "/media?typ=SOCIAL"],
   ["admin-frazy", "/panel-admina/frazy"],
+  ["dziennik", "/dziennik"],
+  ["procesy", "/procesy"],
+  ["klienci", "/klienci"],
+  ["klient", "/klienci/trinity-trust-demo"],
+  ["ekosystem", "/ludzie/ekosystem"],
+  ["stan-danych", "/panel-admina/stan-danych"],
   ["nie-znaleziono", "/nie-ma-takiej-strony"],
   ["login", "/login", { anonymous: true }],
 ].filter(([name]) => !ONLY || name.includes(ONLY));

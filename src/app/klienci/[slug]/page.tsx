@@ -172,7 +172,7 @@ export default async function ClientCardPage({ params, searchParams }: Props) {
                           „{p}”
                         </Badge>
                       ))}
-                      {s.room && <span className="text-xs text-muted">sala {s.room}</span>}
+                      {s.room && <span className="text-xs text-muted">{/^sala\b/i.test(s.room) ? s.room : `sala ${s.room}`}</span>}
                     </div>
                   </div>
                 </li>
@@ -188,7 +188,7 @@ export default async function ClientCardPage({ params, searchParams }: Props) {
               Kluczowe akty i projekty
             </span>
           }
-          description="Najnowsze pozycje legislacyjne (Sejm, RCL, Dz.U., M.P., EUR-Lex) w dziedzinach klienta."
+          description="Ustawy, projekty i rozporządzenia (Sejm, RCL, Dz.U., EUR-Lex) w dziedzinach klienta — bez obwieszczeń."
           action={<SectionLink href="/monitoring">Monitoring</SectionLink>}
         >
           {card.legislative.length === 0 ? (

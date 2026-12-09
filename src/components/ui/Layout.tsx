@@ -68,7 +68,7 @@ export function Section({
   return (
     <section className={clsx("flex flex-col gap-3", className)} aria-labelledby={headingId}>
       {(title || action) && (
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             {title && (
               <h2 id={headingId} className="text-[0.9375rem] font-semibold text-foreground">
@@ -77,7 +77,7 @@ export function Section({
             )}
             {description && <p className="mt-0.5 text-[0.8125rem] text-muted">{description}</p>}
           </div>
-          {action && <div className="shrink-0">{action}</div>}
+          {action && <div className="max-w-full shrink-0">{action}</div>}
         </div>
       )}
       {children}

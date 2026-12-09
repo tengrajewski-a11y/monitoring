@@ -158,7 +158,14 @@ export async function getClientCard(viewer: Viewer, slug: string, options: { now
     }),
     prisma.monitoringItem.count({ where: mentionsWhere }),
     prisma.monitoringItem.findMany({
-      where: legislativeWhere,
+      // Kluczowe akty: bez Monitora Polskiego, obwieszczeń i komunikatów (jak na pulpicie).
+      where: {
+        AND: [
+          legislativeWhere,
+          { kind: { in: ["USTAWA", "PROJEKT", "ROZPORZADZENIE", "DYREKTYWA_UE", "ROZPORZADZENIE_UE", "WNIOSEK_UE"] } },
+          { NOT: [{ title: { startsWith: "Obwieszczenie" } }, { title: { startsWith: "Komunikat" } }, { title: { startsWith: "Sprostowanie" } }] },
+        ],
+      },
       orderBy: [{ documentDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       take: 10,
       select: {
