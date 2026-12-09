@@ -12,6 +12,10 @@
 | B | Media PL + social | Znacznie więcej **polskich mediów** (RSS/API: portale ogólne, biznes, branżowe, radio/TV, agencje), PL jako domyślny region; konfiguracja nasłuchu social (hashtagi / osoby / instytucje, per platforma, limity) — żeby nie zaciągać za dużo; X i LinkedIn gotowe przez Apify (klucz agencji). |
 | N | Dziennik agencji | Ręczne wpisy zespołu: notatki, zdjęcia, spotkania posłów i interesariuszy, wydarzenia (PL/USA/UE), protesty, **procesy legislacyjne śledzone ręcznie** (np. AI od stycznia) z kamieniami milowymi; **interesariusze spoza Sejmu** (politycy, partie, organizacje, firmy, ruchy protestujące) — cały ekosystem; powiązania z dziedzinami/klientami/posłami; widoczne na osi czasu i w wyszukiwarce. **Karta klienta / search pod brand**: jedno miejsce z wszystkim o kliencie — wzmianki o marce (frazy klienta), jego branże, istotne zdarzenia legislacyjne, posiedzenia, wpisy z dziennika, interesariusze; wyszukiwarka zawężona do klienta. |
 
+## Dodane w trakcie (9.12)
+- **Nadchodzące posiedzenia komisji** — wszystkie planowane posiedzenia (z porządkiem, godziną, salą, transmisją), częste odświeżanie, wysoko na pulpicie i na karcie klienta (S + F + N).
+- **Kluczowe akty prawne** — osobna sekcja na pulpicie: ustawy/projekty/rozporządzenia w toku lub ze zmianą etapu, bez „szumu” (obwieszczenia); możliwość oznaczenia aktu jako kluczowego (F).
+
 ## Później (świadomie odłożone)
 - Wagi, priorytety, sentyment wzmianek.
 - Funkcje AI na Claude (sprawdzanie kompletności „pytaniem”, briefy) — po decyzji o kosztach.
