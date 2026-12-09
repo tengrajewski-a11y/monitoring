@@ -103,7 +103,7 @@ export function watchesFor(ctx: { socialWatches?: MediaSocialWatch[] }, platform
 }
 
 /** Etykieta pozycji zapisywana w `matchedPhrases` (filtr na /media): "#AIAct" albo wartość. */
-export function watchLabel(w: Pick<MediaSocialWatch, "type" | "value">): string {
+export function watchLabel(w: { type: string; value: string }): string {
   return w.type === "hashtag" ? `#${w.value.replace(/^#/, "")}` : w.value;
 }
 

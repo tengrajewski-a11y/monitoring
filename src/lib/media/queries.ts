@@ -14,11 +14,19 @@ import type { Prisma } from "../../generated/prisma/client";
 import { buildSearchWhere, itemScopeWhere, resolveAccessScope, type AccessScope, type Viewer } from "../queries";
 import { isStaffRole } from "../roles";
 import { firstParam } from "../search-params";
+import { watchLabel } from "../connectors/media/social";
 
 export const MEDIA_PAGE_SIZE = 30;
 
+/** Region wzmianek: Polska (domyślnie), UE (media unijne, zwykle EN) albo wszystkie. */
+export type MediaRegion = "pl" | "eu" | "all";
+
+export const MEDIA_REGION_PARAM: Record<MediaRegion, string | undefined> = { pl: undefined, eu: "ue", all: "wszystkie" };
+
 export type MediaFilters = {
   source?: "MEDIA" | "SOCIAL";
+  /** Domyślnie "pl" — polskie media są regionem podstawowym. */
+  region?: MediaRegion;
   /** Platforma lub grupa platform ("rss" obejmuje "rss:rp", "rss:dgp"…). */
   platform?: string;
   domainSlug?: string;
@@ -35,7 +43,14 @@ const dateParam = z
   .transform((s) => new Date(`${s}T00:00:00Z`))
   .refine((d) => !Number.isNaN(d.getTime()));
 
-/** Parametry /media (?typ=&platforma=&dziedzina=&q=&fraza=&od=&do=&strona=). Niepoprawne wartości są pomijane. */
+function parseRegion(v: string | undefined): MediaRegion {
+  const r = v?.toLowerCase();
+  if (r === "ue" || r === "eu") return "eu";
+  if (r === "wszystkie" || r === "all") return "all";
+  return "pl";
+}
+
+/** Parametry /media (?typ=&region=&platforma=&dziedzina=&q=&fraza=&od=&do=&strona=). Niepoprawne wartości są pomijane. */
 export function parseMediaSearchParams(sp: Record<string, string | string[] | undefined>): MediaFilters {
   const typ = firstParam(sp.typ)?.toUpperCase();
   const platform = firstParam(sp.platforma)?.toLowerCase();
@@ -44,6 +59,7 @@ export function parseMediaSearchParams(sp: Record<string, string | string[] | un
   const page = Number.parseInt(firstParam(sp.strona) ?? "1", 10);
   return {
     source: typ === "MEDIA" || typ === "SOCIAL" ? typ : undefined,
+    region: parseRegion(firstParam(sp.region)),
     platform: platform && /^[a-z0-9:_.-]{1,60}$/.test(platform) ? platform : undefined,
     domainSlug: firstParam(sp.dziedzina)?.slice(0, 100),
     q: firstParam(sp.q)?.slice(0, 200),
@@ -55,14 +71,25 @@ export function parseMediaSearchParams(sp: Record<string, string | string[] | un
   };
 }
 
-/** Frazy obserwowane klienta (rozszerzają jego zakres widoczności w mediach). */
+/**
+ * Frazy obserwowane klienta i etykiety jego pozycji nasłuchu social (rozszerzają jego zakres
+ * widoczności w mediach — wzmianki z tymi etykietami w `matchedPhrases`).
+ */
 async function clientPhrases(viewer: Viewer): Promise<string[]> {
   if (viewer.role !== "CLIENT" || !viewer.clientId) return [];
-  const rows = await prisma.watchPhrase.findMany({
-    where: { clientId: viewer.clientId, active: true, client: { active: true } },
-    select: { phrase: true },
-  });
-  return rows.map((r) => r.phrase);
+  const where = { clientId: viewer.clientId, active: true, client: { active: true } };
+  const [phrases, watches] = await Promise.all([
+    prisma.watchPhrase.findMany({ where, select: { phrase: true } }),
+    prisma.socialWatch.findMany({ where, select: { type: true, value: true } }),
+  ]);
+  return Array.from(new Set([...phrases.map((r) => r.phrase), ...watches.map((w) => watchLabel(w))]));
+}
+
+/** Warunek regionu: Polska obejmuje też wzmianki sprzed podziału (region null). */
+export function regionWhere(region: MediaRegion | undefined): Prisma.MonitoringItemWhereInput | null {
+  if (!region || region === "all") return null;
+  if (region === "eu") return { region: "eu" };
+  return { OR: [{ region: "pl" }, { region: null }] };
 }
 
 /** Warunek widoczności wzmianek medialnych (zawsze tylko source MEDIA/SOCIAL). */
@@ -85,6 +112,8 @@ export function buildMediaWhere(
 ): Prisma.MonitoringItemWhereInput {
   const and: Prisma.MonitoringItemWhereInput[] = [mediaScopeWhere(scope, phrases)];
   if (filters.source) and.push({ source: filters.source });
+  const byRegion = regionWhere(filters.region);
+  if (byRegion) and.push(byRegion);
   if (filters.platform) and.push(platformWhere(filters.platform));
   if (filters.domainSlug) and.push({ domains: { some: { domain: { slug: filters.domainSlug } } } });
   if (filters.phrase) and.push({ matchedPhrases: { has: filters.phrase } });
@@ -142,13 +171,13 @@ export async function getMediaPlatforms(viewer: Viewer) {
 /** Frazy do filtra: zespół — wszystkie aktywne; klient — tylko swoje. */
 export async function getMediaPhraseOptions(viewer: Viewer): Promise<string[]> {
   if (isStaffRole(viewer.role)) {
-    const rows = await prisma.watchPhrase.findMany({
-      where: { active: true },
-      select: { phrase: true },
-      orderBy: { phrase: "asc" },
-      distinct: ["phrase"],
-    });
-    return rows.map((r) => r.phrase);
+    const [rows, watches] = await Promise.all([
+      prisma.watchPhrase.findMany({ where: { active: true }, select: { phrase: true }, distinct: ["phrase"] }),
+      prisma.socialWatch.findMany({ where: { active: true }, select: { type: true, value: true } }),
+    ]);
+    return Array.from(new Set([...rows.map((r) => r.phrase), ...watches.map((w) => watchLabel(w))])).sort((a, b) =>
+      a.localeCompare(b, "pl"),
+    );
   }
   return (await clientPhrases(viewer)).sort((a, b) => a.localeCompare(b, "pl"));
 }
