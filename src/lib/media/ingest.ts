@@ -29,6 +29,7 @@ import { govPlConnector } from "../connectors/media/govpl";
 import { errorMessage, mapLimit } from "../connectors/media/http";
 import { mastodonConnector } from "../connectors/media/mastodon";
 import { euRssConnector, polishRssConnector } from "../connectors/media/polishRss";
+import { isSocialPlatform, isSocialWatchType, parseHandles, type MediaSocialWatch } from "../connectors/media/social";
 import { telegramConnector } from "../connectors/media/telegram";
 import type { MediaConnector } from "../connectors/media/types";
 import { xConnector } from "../connectors/media/x";
@@ -52,8 +53,40 @@ export function mediaConnectors(env: NodeJS.ProcessEnv = process.env): MediaConn
   ];
 }
 
+export async function loadSocialWatches(): Promise<MediaSocialWatch[]> {
+  const rows = await prisma.socialWatch.findMany({
+    where: { active: true, OR: [{ clientId: null }, { client: { active: true } }] },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      type: true,
+      value: true,
+      handles: true,
+      platforms: true,
+      maxResults: true,
+      domain: { select: { slug: true, active: true } },
+      client: { select: { name: true } },
+    },
+  });
+  return rows.flatMap((w): MediaSocialWatch[] => {
+    if (!isSocialWatchType(w.type) || !w.value.trim()) return [];
+    return [
+      {
+        id: w.id,
+        type: w.type,
+        value: w.value.trim(),
+        handles: parseHandles(w.handles),
+        platforms: w.platforms.filter(isSocialPlatform),
+        domainSlug: w.domain?.active ? w.domain.slug : null,
+        clientName: w.client?.name ?? null,
+        maxResults: w.maxResults,
+      },
+    ];
+  });
+}
+
 export async function loadMediaContext(env: NodeJS.ProcessEnv = process.env, now = new Date()): Promise<MediaContext> {
-  const [domains, phrases] = await Promise.all([
+  const [domains, phrases, socialWatches] = await Promise.all([
     prisma.domain.findMany({
       where: { active: true },
       orderBy: { order: "asc" },
@@ -70,6 +103,7 @@ export async function loadMediaContext(env: NodeJS.ProcessEnv = process.env, now
         client: { select: { name: true } },
       },
     }),
+    loadSocialWatches(),
   ]);
   const euByslug = new Map(DOMAINS.map((d) => [d.slug, d.euKeywords]));
   return {
@@ -90,6 +124,7 @@ export async function loadMediaContext(env: NodeJS.ProcessEnv = process.env, now
         region: p.region,
       }),
     ),
+    socialWatches,
     now,
     env,
   };
@@ -161,6 +196,8 @@ function itemData(item: MediaItem) {
     platform: item.platform,
     author: item.author?.slice(0, 200),
     metrics: item.metrics && Object.keys(item.metrics).length > 0 ? (item.metrics as Prisma.InputJsonValue) : undefined,
+    lang: item.lang?.slice(0, 10),
+    region: item.region ?? "pl",
     raw: rawJson(item),
     isFallback: false,
   };
@@ -215,9 +252,9 @@ export async function upsertMediaItem(
       },
       select: { id: true },
     });
-    if (phrases.length > 0) {
+    if (phrases.length > 0 && item.alert !== false) {
       await prisma.itemEvent.create({
-        data: { itemId: created.id, label: `Nowa wzmianka: ${phrases.join(", ")}`.slice(0, 300), date: new Date() },
+        data: { itemId: created.id, type: "new", label: `Nowa wzmianka: ${phrases.join(", ")}`.slice(0, 300), date: new Date() },
       });
     }
     return "new";

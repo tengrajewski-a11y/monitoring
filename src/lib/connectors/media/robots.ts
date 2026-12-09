@@ -75,7 +75,7 @@ export function isPathAllowed(robots: Robots, pathWithQuery: string, uaToken = u
 
 /** Strona-wyzwanie systemów anty-botowych (zamiast treści) — traktujemy jak odmowę dostępu. */
 export function isBotChallenge(html: string): boolean {
-  return /_Incapsula_Resource|Just a moment\.\.\.|cf-mitigated|challenge-platform|captcha-delivery|px-captcha|Access Denied/i.test(
+  return /_Incapsula_Resource|Just a moment\.\.\.|cf-mitigated|challenge-platform|captcha-delivery|px-captcha|sgcaptcha|Access Denied/i.test(
     html.slice(0, 20_000),
   );
 }

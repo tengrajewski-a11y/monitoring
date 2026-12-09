@@ -78,7 +78,7 @@ describe("parseFeedItems / konfiguracja kanałów", () => {
     const pl = configuredFeeds({} as NodeJS.ProcessEnv, "pl");
     const eu = configuredFeeds({} as NodeJS.ProcessEnv, "eu");
     expect(pl.every((f) => (f.region ?? "pl") === "pl")).toBe(true);
-    expect(eu.map((f) => f.id)).toContain("consilium-press");
+    expect(eu.map((f) => f.id)).toContain("europarl-press");
     const without = configuredFeeds({ MEDIA_FEEDS_DISABLED: "rp, euobserver" } as unknown as NodeJS.ProcessEnv);
     expect(without.some((f) => f.id === "rp" || f.id === "euobserver")).toBe(false);
   });
@@ -88,7 +88,7 @@ describe("parseFeedItems / konfiguracja kanałów", () => {
       MEDIA_EXTRA_FEEDS: JSON.stringify([{ id: "Moj Kanal!", url: "https://example.org/feed", region: "eu" }]),
     } as unknown as NodeJS.ProcessEnv;
     expect(extraFeedsFromEnv(env)).toEqual([
-      { id: "mojkanal", name: "Moj Kanal!", url: "https://example.org/feed", domains: [], filter: true, region: "eu" },
+      { id: "mojkanal", name: "Moj Kanal!", url: "https://example.org/feed", domains: [], filter: true, region: "eu", kind: "rss", euOnly: false },
     ]);
     expect(extraFeedsFromEnv({ MEDIA_EXTRA_FEEDS: "{nie json" } as unknown as NodeJS.ProcessEnv)).toEqual([]);
   });

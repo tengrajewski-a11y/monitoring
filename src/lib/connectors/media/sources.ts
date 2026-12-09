@@ -103,11 +103,9 @@ export const RSS_FEEDS: FeedConfig[] = [
     { id: "polityka", name: "Polityka", url: "https://www.polityka.pl/rss/articles.xml?list=517", domains: [], filter: true },
     { id: "tygodnik-powszechny", name: "Tygodnik Powszechny", url: "https://www.tygodnikpowszechny.pl/rss.xml", domains: [], filter: true },
     { id: "krytyka-polityczna", name: "Krytyka Polityczna", url: "https://krytykapolityczna.pl/feed/", domains: [], filter: true },
-    { id: "niezalezna", name: "Niezależna.pl", url: "https://niezalezna.pl/feed", domains: [], filter: true },
     { id: "oko-press", name: "OKO.press", url: "https://oko.press/feed", domains: [], filter: true },
     { id: "notesfrompoland", name: "Notes from Poland", url: "https://notesfrompoland.com/feed/", domains: [], filter: true, lang: "en" },
     { id: "300gospodarka", name: "300Gospodarka", url: "https://300gospodarka.pl/feed", domains: [], filter: true },
-    { id: "strefainwestorow", name: "Strefa Inwestorów", url: "https://strefainwestorow.pl/rss.xml", domains: [], filter: true },
     { id: "wnp", name: "wnp.pl", url: "https://www.wnp.pl/rss/serwis_rss.xml", domains: [], filter: true },
     { id: "portalsamorzadowy", name: "Portal Samorządowy – gospodarka", url: "https://www.portalsamorzadowy.pl/rss/gospodarka.xml", domains: [], filter: true },
     { id: "prawo-pl", name: "Prawo.pl", url: "https://prawo.pl/sitemap_news.xml", kind: "sitemap", domains: [], filter: true },
@@ -132,13 +130,11 @@ export const RSS_FEEDS: FeedConfig[] = [
     { id: "rynekzdrowia", name: "Rynek Zdrowia", url: "https://www.rynekzdrowia.pl/Kanal/all.xml", domains: [ZDROWIE], filter: false },
     { id: "rp-zdrowie", name: "Rzeczpospolita – Zdrowie", url: "https://www.rp.pl/rss/3551-zdrowie", domains: [ZDROWIE], filter: false },
     { id: "termedia", name: "Termedia (Kurier MP)", url: "https://www.termedia.pl/news-sitemap.xml", kind: "sitemap", domains: [ZDROWIE], filter: false },
-    { id: "mgrfarm", name: "mgr.farm", url: "https://mgr.farm/feed/", domains: [ZDROWIE], filter: false },
     { id: "medicalpress", name: "Medical Press", url: "https://www.medicalpress.pl/feed/", domains: [ZDROWIE], filter: false },
     // Cyfryzacja i telekomunikacja
     { id: "telko", name: "Telko.in", url: "https://www.telko.in/rss", domains: [CYFRA], filter: false },
     { id: "cyberdefence24", name: "CyberDefence24", url: "https://cyberdefence24.pl/_rss", domains: [CYFRA], filter: false },
     { id: "infosecurity24", name: "InfoSecurity24", url: "https://infosecurity24.pl/_rss", domains: [CYFRA], filter: false },
-    { id: "computerworld", name: "Computerworld", url: "https://www.computerworld.pl/feed/", domains: [CYFRA], filter: false },
     { id: "sekurak", name: "Sekurak", url: "https://sekurak.pl/feed/", domains: [CYFRA], filter: false },
     { id: "niebezpiecznik", name: "Niebezpiecznik", url: "https://niebezpiecznik.pl/feed/", domains: [CYFRA], filter: false },
     { id: "dobreprogramy", name: "Dobreprogramy", url: "https://www.dobreprogramy.pl/rss/aktualnosci", domains: [], filter: true },
@@ -185,9 +181,7 @@ export const RSS_FEEDS: FeedConfig[] = [
     { id: "eunews", name: "Eunews", url: "https://www.eunews.it/en/feed/", domains: [], filter: true, region: "eu" },
     { id: "ec-presscorner", name: "Komisja Europejska – Press corner", url: "https://ec.europa.eu/commission/presscorner/api/rss?language=en&pagesize=40", domains: [], filter: true, region: "eu" },
     { id: "europarl-press", name: "Parlament Europejski – komunikaty prasowe", url: "https://www.europarl.europa.eu/rss/doc/press-releases/en.xml", domains: [], filter: true, region: "eu" },
-    { id: "consilium-press", name: "Rada UE – komunikaty prasowe", url: "https://www.consilium.europa.eu/en/rss/pressreleases.ashx", domains: [], filter: true, region: "eu" },
     // Prasa branżowa tytoniowa (EN, zasięg globalny) — tylko wpisy z kontekstem UE/Polski.
-    { id: "tobaccoreporter", name: "Tobacco Reporter", url: "https://tobaccoreporter.com/feed", domains: [TYTON], filter: false, region: "eu", euOnly: true },
     { id: "tobaccojournal", name: "Tobacco Journal International", url: "https://www.tobaccojournal.com/feed/", domains: [TYTON], filter: false, region: "eu", euOnly: true },
     { id: "vapingpost", name: "Vaping Post", url: "https://www.vapingpost.com/feed/", domains: [TYTON], filter: false, region: "eu", euOnly: true },
   ]),
@@ -241,12 +235,15 @@ export const BLOCKED_SOURCES: BlockedSource[] = [
   { site: "wpolityce.pl", name: "wPolityce", category: "prasa", status: "blocked", reason: "403 na RSS", gn: "terms" },
   { site: "obserwatorfinansowy.pl", name: "Obserwator Finansowy", category: "prasa", status: "blocked", reason: "403", gn: "terms" },
   { site: "isbnews.pl", name: "ISBnews", category: "prasa", status: "blocked", reason: "503 dla klienta automatycznego", gn: "terms" },
+  { site: "niezalezna.pl", name: "Niezależna.pl", category: "prasa", status: "blocked", reason: "wyzwanie JS / 415 dla klienta automatycznego (zmienne)", gn: "terms" },
   // Branżowe
   { site: "gramwzielone.pl", name: "Gramwzielone.pl", category: "branzowe", status: "no-feed", reason: "kanał RSS zwraca pustą odpowiedź, brak news-sitemap", gn: "terms" },
   { site: "pulsmedycyny.pl", name: "Puls Medycyny", category: "branzowe", status: "no-feed", reason: "brak RSS i news-sitemap", gn: "terms" },
   { site: "medexpress.pl", name: "Medexpress", category: "branzowe", status: "no-feed", reason: "brak RSS i news-sitemap", gn: "terms" },
   { site: "medonet.pl", name: "Medonet", category: "branzowe", status: "blocked", reason: R403, gn: "terms" },
   { site: "politykazdrowotna.com", name: "Polityka Zdrowotna", category: "branzowe", status: "blocked", reason: "403", gn: "terms" },
+  { site: "mgr.farm", name: "mgr.farm", category: "branzowe", status: "blocked", reason: "SiteGround captcha (sgcaptcha) dla klienta automatycznego", gn: "terms" },
+  { site: "computerworld.pl", name: "Computerworld", category: "branzowe", status: "blocked", reason: "robots.txt: Disallow /feed/", gn: "terms" },
   { site: "komputerswiat.pl", name: "Komputer Świat", category: "branzowe", status: "blocked", reason: R403, gn: "terms" },
   { site: "handelextra.pl", name: "HandelExtra", category: "branzowe", status: "no-feed", reason: "brak RSS (strona HTML pod /feed)", gn: "terms" },
   // Instytucje (małe wolumeny — zapytanie `site:` bez terminów)
@@ -264,6 +261,8 @@ export const BLOCKED_SOURCES: BlockedSource[] = [
   // Media UE
   { site: "politico.eu", name: "Politico Europe", category: "ue", status: "blocked", reason: "403", gn: "terms", region: "eu" },
   { site: "euractiv.com", name: "Euractiv", category: "ue", status: "blocked", reason: "403 dla klienta Node.js", gn: "terms", region: "eu" },
+  { site: "tobaccoreporter.com", name: "Tobacco Reporter", category: "ue", status: "blocked", reason: "415 dla klienta automatycznego", gn: "terms", region: "eu" },
+  { site: "consilium.europa.eu", name: "Rada UE", category: "ue", status: "blocked", reason: "403 na robots.txt i RSS", gn: "all", region: "eu" },
 ];
 
 /** Wydawcy pokrywani przez Google News `site:` (zapytania dziedzinowe). */
@@ -300,7 +299,7 @@ export const GOVPL_SITES: GovPlSite[] = [
   { slug: "kas", name: "Krajowa Administracja Skarbowa", domains: [], filter: true },
   { slug: "infrastruktura", path: "aktualnosci", name: "Ministerstwo Infrastruktury", domains: [], filter: true },
   { slug: "rolnictwo", name: "Ministerstwo Rolnictwa i Rozwoju Wsi", domains: [], filter: true },
-  { slug: "sprawiedliwosc", path: "aktualnosci", name: "Ministerstwo Sprawiedliwości", domains: [], filter: true },
+  { slug: "sprawiedliwosc", path: "aktualnosci-wydarzenia", name: "Ministerstwo Sprawiedliwości", domains: [], filter: true },
   { slug: "mswia", path: "aktualnosci", name: "MSWiA", domains: [], filter: true },
   { slug: "obrona-narodowa", path: "aktualnosci5", name: "Ministerstwo Obrony Narodowej", domains: [], filter: true },
   { slug: "rodzina", path: "aktualnosci-wiadomosci", name: "Ministerstwo Rodziny, Pracy i Polityki Społecznej", domains: [], filter: true },

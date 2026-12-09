@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTelegramChannelHtml, parseTelegramChannels, telegramConnector } from "./telegram";
-import { TELEGRAM_DEFAULT_CHANNELS } from "./config";
-import { fixture } from "./testUtils";
+import { fixture, testContext } from "./testUtils";
 
 const env = (v: Record<string, string>) => v as unknown as NodeJS.ProcessEnv;
 
@@ -19,8 +18,15 @@ describe("Telegram (t.me/s)", () => {
     expect(first.requireRelevance).toBe(false);
   });
 
-  it("konfiguracja kanałów: lista domyślna, nadpisanie, wyłączenie, walidacja nazw", () => {
-    expect(parseTelegramChannels(env({})).length).toBe(TELEGRAM_DEFAULT_CHANNELS.length);
+  it("kanały z nasłuchu social (tylko pozycje z platformą Telegram)", () => {
+    const ctx = testContext();
+    expect(parseTelegramChannels(env({}), ctx)).toEqual([
+      { channel: "zaufanatrzeciastrona", domainSlug: "cyfryzacja-i-telekomunikacja", all: true, label: "Zaufana Trzecia Strona", alert: false },
+    ]);
+    expect(parseTelegramChannels(env({}), { socialWatches: [] })).toEqual([]);
+  });
+
+  it("konfiguracja kanałów: nadpisanie zmienną, wyłączenie, walidacja nazw", () => {
     expect(parseTelegramChannels(env({ TELEGRAM_CHANNELS: "off" }))).toEqual([]);
     expect(
       parseTelegramChannels(env({ TELEGRAM_CHANNELS: "@kanal_a, https://t.me/s/kanalB:zdrowie-i-farmacja, kanalC:*, x!" })),
@@ -29,6 +35,6 @@ describe("Telegram (t.me/s)", () => {
       { channel: "kanalB", domainSlug: "zdrowie-i-farmacja", all: true },
       { channel: "kanalC", all: true },
     ]);
-    expect(telegramConnector.checkConfig(env({ TELEGRAM_CHANNELS: "-" }))).toMatch(/Brak/);
+    expect(telegramConnector.checkConfig(env({ TELEGRAM_CHANNELS: "-" }))).toBeNull();
   });
 });

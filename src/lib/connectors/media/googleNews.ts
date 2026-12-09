@@ -1,6 +1,7 @@
 import type { MediaItem } from "../../types";
 import { canonicalizeUrl } from "./canonical";
 import {
+  BLOCKED_SOURCES,
   GOOGLE_NEWS_SITES,
   domainEuQueryTerms,
   domainQueryTerms,
@@ -19,10 +20,16 @@ import { isFresh, type MediaConnector } from "./types";
 /**
  * Google News RSS — wyszukiwanie w polskim wydaniu (hl=pl&gl=PL&ceid=PL:pl) oraz
  * w wydaniu anglojęzycznym (hl=en-GB&gl=BE&ceid=BE:en) dla tematów unijnych.
- * Zapytania na przebieg:
- *  - jedno (OR) na dziedzinę po polsku + jedno po angielsku (terminy unijne),
- *  - po jednym na dziedzinę i region dla wydawców z GOOGLE_NEWS_SITES (`site:pap.pl OR …`),
- *  - jedno na każdą aktywną frazę obserwowaną (wariant wg WatchPhrase.region: pl / eu / all).
+ * Zapytania na przebieg (Polska = region podstawowy):
+ *  - jedno (OR) na dziedzinę po polsku,
+ *  - dla wydawców blokujących automaty / bez kanału (BLOCKED_SOURCES, `gn: "terms"`): na
+ *    dziedzinę i grupę ≤ GOOGLE_NEWS_SITES_PER_QUERY (10) wydawców `(terminy) (site:a OR …)`,
+ *  - dla instytucji bez kanału (`gn: "all"`): po jednym `site:uokik.gov.pl` bez terminów
+ *    (mały wolumen; wpisy filtrowane słowami kluczowymi albo przypisane do dziedziny),
+ *  - jedno na każdą aktywną frazę obserwowaną (wariant wg WatchPhrase.region: pl / eu / all),
+ *  - wariant angielski (UE) TYLKO dla wyraźnie unijnych tematów: 3 pierwsze terminy unijne
+ *    dziedziny (np. „AI Act”, „Tobacco Products Directive”) + Politico/Euractiv, z limitem
+ *    GOOGLE_NEWS_EU_MAX_ITEMS_PER_QUERY (15) wyników na zapytanie — żeby nie zalały monitoringu.
  *
  * Uwaga prawna: stopka kanału zastrzega użycie "solely ... within a personal feed
  * reader for personal, non-commercial use" — patrz docs/media-sources.md.
@@ -61,7 +68,17 @@ export type GoogleNewsQuery = {
   region: FeedRegion;
   domainSlugs: string[];
   matchedPhrases: string[];
+  /** Zapytanie `site:` bez terminów — wyniki muszą pasować do słów kluczowych. */
+  requireRelevance?: boolean;
+  /** Limit wyników tego zapytania (domyślnie GOOGLE_NEWS_MAX_ITEMS_PER_QUERY). */
+  maxItems?: number;
 };
+
+function chunk<T>(list: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += Math.max(1, size)) out.push(list.slice(i, i + Math.max(1, size)));
+  return out;
+}
 
 export function parseGoogleNewsFeed(xml: string, q: GoogleNewsQuery): MediaItem[] {
   const feed = parseFeed(xml);
@@ -82,8 +99,9 @@ export function parseGoogleNewsFeed(xml: string, q: GoogleNewsQuery): MediaItem[
       publishedAt: e.publishedAt,
       domainSlugs: q.domainSlugs,
       matchedPhrases: q.matchedPhrases,
-      requireRelevance: false,
+      requireRelevance: q.requireRelevance ?? false,
       lang: q.region === "pl" ? "pl" : "en",
+      region: q.region,
       raw: { query: q.query, region: q.region, guid: e.guid, link: e.link, source: { name: e.sourceName, url: e.sourceUrl } },
     };
   });
@@ -94,27 +112,47 @@ export function googleNewsQueries(ctx: MediaContext): GoogleNewsQuery[] {
   const maxPhrases = envInt("GOOGLE_NEWS_MAX_PHRASES", 30, ctx.env);
   const withEu = ctx.env.GOOGLE_NEWS_EU !== "0";
   const withSites = ctx.env.GOOGLE_NEWS_SITES !== "0";
+  const sitesPerQuery = envInt("GOOGLE_NEWS_SITES_PER_QUERY", 10, ctx.env);
+  const euMax = envInt("GOOGLE_NEWS_EU_MAX_ITEMS_PER_QUERY", 15, ctx.env);
   const queries: GoogleNewsQuery[] = [];
 
   for (const d of ctx.domains) {
     const pl = domainQueryTerms(d);
     queries.push({ query: `${orQuery(pl)} ${window}`, region: "pl", domainSlugs: [d.slug], matchedPhrases: [] });
-    const eu = domainEuQueryTerms(d);
+    const eu = domainEuQueryTerms(d).slice(0, 3);
     if (withEu && eu.length > 0) {
-      queries.push({ query: `${orQuery(eu)} ${window}`, region: "eu", domainSlugs: [d.slug], matchedPhrases: [] });
+      queries.push({ query: `${orQuery(eu)} ${window}`, region: "eu", domainSlugs: [d.slug], matchedPhrases: [], maxItems: euMax });
     }
     if (withSites) {
       for (const region of ["pl", "eu"] as const) {
         const terms = region === "pl" ? pl : eu;
+        if (terms.length === 0 || (region === "eu" && !withEu)) continue;
         const sites = GOOGLE_NEWS_SITES.filter((s) => s.region === region).map((s) => `site:${s.site}`);
-        if (terms.length === 0 || sites.length === 0 || (region === "eu" && !withEu)) continue;
-        queries.push({
-          query: `(${orQuery(terms)}) (${sites.join(" OR ")}) ${window}`,
-          region,
-          domainSlugs: [d.slug],
-          matchedPhrases: [],
-        });
+        for (const group of chunk(sites, sitesPerQuery)) {
+          queries.push({
+            query: `(${orQuery(terms)}) (${group.join(" OR ")}) ${window}`,
+            region,
+            domainSlugs: [d.slug],
+            matchedPhrases: [],
+            ...(region === "eu" ? { maxItems: euMax } : {}),
+          });
+        }
       }
+    }
+  }
+
+  // Instytucje bez kanału / blokujące automaty — cały (niewielki) strumień `site:`, filtrowany.
+  if (withSites) {
+    for (const src of BLOCKED_SOURCES.filter((s) => s.gn === "all")) {
+      const domains = (src.domains ?? []).filter((slug) => ctx.domains.some((d) => d.slug === slug));
+      queries.push({
+        query: `site:${src.site} ${window}`,
+        region: src.region ?? "pl",
+        domainSlugs: domains,
+        matchedPhrases: [],
+        requireRelevance: domains.length === 0,
+        ...(src.region === "eu" ? { maxItems: euMax } : {}),
+      });
     }
   }
 
@@ -152,7 +190,7 @@ export const googleNewsConnector: MediaConnector = {
           headers: { Accept: "application/rss+xml, application/xml;q=0.9" },
         });
         if (!looksLikeFeed(text)) throw new Error("odpowiedź nie jest kanałem RSS");
-        return parseGoogleNewsFeed(text, q).slice(0, perQueryLimit);
+        return parseGoogleNewsFeed(text, q).slice(0, q.maxItems ?? perQueryLimit);
       } catch (err) {
         errors.push(`${q.query}: ${errorMessage(err)}`);
         return [];
