@@ -49,6 +49,7 @@ const DOMAINS = [
   "Energetyka i klimat",
   "Zdrowie i farmacja",
   "Cyfryzacja i telekomunikacja",
+  "Technologie i AI",
   "Handel i e-commerce",
   "Tytoń i wyroby nikotynowe",
 ];
@@ -218,7 +219,7 @@ async function localMode() {
       return main.url();
     });
     await check("logowanie administratora", () => login(main));
-    await check("pulpit bez błędu 500, 5 dziedzin", async () => {
+    await check("pulpit bez błędu 500, 6 dziedzin", async () => {
       try {
         return await assertDashboard(main);
       } finally {
