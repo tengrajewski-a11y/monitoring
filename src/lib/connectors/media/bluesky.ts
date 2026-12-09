@@ -136,7 +136,8 @@ export const blueskyConnector: MediaConnector = {
     const batches = await mapLimit(queries, 2, async (q) => {
       const params =
         q.kind === "search"
-          ? new URLSearchParams({ q: q.q, sort: "latest", limit: String(q.limit), since })
+          ? // AppView odrzuca (400) `since` razem z hashtagiem — świeżość i tak filtrujemy lokalnie.
+            new URLSearchParams({ q: q.q, sort: "latest", limit: String(q.limit), ...(q.q.startsWith("#") ? {} : { since }) })
           : new URLSearchParams({ actor: q.q, limit: String(q.limit), filter: "posts_no_replies" });
       if (q.kind === "search" && q.lang) params.set("lang", q.lang);
       const method = q.kind === "search" ? "app.bsky.feed.searchPosts" : "app.bsky.feed.getAuthorFeed";
