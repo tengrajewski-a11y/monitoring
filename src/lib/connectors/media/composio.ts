@@ -1,7 +1,6 @@
 import type { MediaItem, MediaSourceType } from "../../types";
 import { canonicalizeUrl, sha1, urlExternalId } from "./canonical";
 import {
-  domainHashtags,
   domainQueryTerms,
   envInt,
   envList,
@@ -13,7 +12,8 @@ import { HttpError, errorMessage, fetchText, summarizeErrors } from "./http";
 import { titleFromText, truncate } from "./text";
 import { cleanMetrics, isRec, num, parseRelativeDate, parseTimestamp, pick, str, toHashtag, type Rec } from "./mapping";
 import { isFresh, skipped, type MediaConnector } from "./types";
-import { xSearchToItems, type XRecentSearchResponse } from "./x";
+import { isSearchWatch, watchMeta, watchSearchText, watchesFor, type MediaSocialWatch, type SocialPlatform } from "./social";
+import { xApiQuery, xSearchToItems, type XRecentSearchResponse } from "./x";
 import { youtubeSearchToItems, type YouTubeSearchResponse } from "./youtube";
 
 /**
@@ -62,8 +62,10 @@ export type ComposioQuery = {
   query: string;
   domainSlugs: string[];
   matchedPhrases: string[];
-  /** "phrase" — fraza obserwowana (priorytet), "domain" — zapytanie dziedzinowe. */
-  origin: "phrase" | "domain";
+  /** "phrase" — fraza obserwowana (priorytet), "domain" — zapytanie dziedzinowe, "watch" — nasłuch social. */
+  origin: "phrase" | "domain" | "watch";
+  /** Pozycja nasłuchu social, z której pochodzi zapytanie (narzędzia social). */
+  watch?: MediaSocialWatch;
 };
 
 export type ComposioToolDef = {
@@ -86,6 +88,26 @@ export type ComposioToolDef = {
 };
 
 // --- Pomocnicze ---------------------------------------------------------------
+
+/**
+ * Zapytania narzędzi social — wyłącznie z konfiguracji nasłuchu (SocialWatch) dla platformy.
+ * `text` buduje tekst zapytania dla pozycji (undefined = pozycja nieobsługiwana przez narzędzie).
+ */
+function watchQueries(
+  ctx: MediaContext,
+  platform: SocialPlatform,
+  text: (w: MediaSocialWatch) => string | undefined,
+): ComposioQuery[] {
+  return watchesFor(ctx, platform).flatMap((w): ComposioQuery[] => {
+    const query = text(w);
+    if (!query) return [];
+    const meta = watchMeta(w);
+    return [{ query, domainSlugs: meta.domainSlugs, matchedPhrases: meta.matchedPhrases, origin: "watch", watch: w }];
+  });
+}
+
+/** Tekst wyszukiwania dla narzędzi pełnotekstowych (konta pomijane — brak trybu „wpisy konta”). */
+const searchText = (w: MediaSocialWatch) => (isSearchWatch(w) ? watchSearchText(w, false) : undefined);
 
 /**
  * Wyniki bramki GETANYAPI (AnyAPI): `data` = { output: { found, data: {...} }, cost_usd, provider, items, replayed }.
@@ -167,11 +189,7 @@ export const COMPOSIO_TOOLS: Record<ComposioToolId, ComposioToolDef> = {
     sourceType: "SOCIAL",
     needsUserAccount: true,
     paidGateway: false,
-    queries: (ctx) =>
-      keywordQueries(ctx, (d) => `(${orQuery(domainQueryTerms(d).slice(0, 4))}) lang:pl`).map((q) => ({
-        ...q,
-        query: `${q.origin === "phrase" ? quoteIfSpaced(q.query) : q.query} -is:retweet`,
-      })),
+    queries: (ctx) => watchQueries(ctx, "x", (w) => xApiQuery(w) || undefined),
     buildArgs: (q, ctx) => ({
       query: q.query.slice(0, 512),
       max_results: Math.min(100, Math.max(10, envInt("COMPOSIO_X_MAX_RESULTS", 10, ctx.env))),
@@ -205,7 +223,7 @@ export const COMPOSIO_TOOLS: Record<ComposioToolId, ComposioToolDef> = {
     sourceType: "SOCIAL",
     needsUserAccount: false,
     paidGateway: false,
-    queries: (ctx) => keywordQueries(ctx, (d) => domainQueryTerms(d)[0] ?? null),
+    queries: (ctx) => watchQueries(ctx, "facebook", searchText),
     buildArgs: (q, ctx) => {
       const days = Math.min(maxAgeDays(ctx.env), 7);
       return {
@@ -231,7 +249,7 @@ export const COMPOSIO_TOOLS: Record<ComposioToolId, ComposioToolDef> = {
     sourceType: "SOCIAL",
     needsUserAccount: false,
     paidGateway: true,
-    queries: (ctx) => keywordQueries(ctx, (d) => domainQueryTerms(d)[0] ?? null),
+    queries: (ctx) => watchQueries(ctx, "linkedin", searchText),
     buildArgs: (q, ctx) => ({
       query: q.query,
       date_posted: "last-week",
@@ -305,7 +323,7 @@ export const COMPOSIO_TOOLS: Record<ComposioToolId, ComposioToolDef> = {
     sourceType: "SOCIAL",
     needsUserAccount: false,
     paidGateway: true,
-    queries: (ctx) => keywordQueries(ctx, (d) => domainQueryTerms(d)[0] ?? null),
+    queries: (ctx) => watchQueries(ctx, "tiktok", searchText),
     buildArgs: (q, ctx) => ({
       query: q.query,
       date_posted: 7,
@@ -363,10 +381,7 @@ export const COMPOSIO_TOOLS: Record<ComposioToolId, ComposioToolDef> = {
     sourceType: "SOCIAL",
     needsUserAccount: false,
     paidGateway: true,
-    queries: (ctx) =>
-      keywordQueries(ctx, (d) => domainHashtags(d)[0] ?? null)
-        .map((q) => ({ ...q, query: toHashtag(q.query) }))
-        .filter((q) => q.query.length >= 2),
+    queries: (ctx) => watchQueries(ctx, "instagram", (w) => (isSearchWatch(w) && toHashtag(w.value).length >= 2 ? toHashtag(w.value) : undefined)),
     buildArgs: (q, ctx) => ({ hashtag: q.query, max_cost_usd: maxCostUsd(ctx) }),
     map: (data, q) => {
       const posts = anyApiPayload(data)?.posts;
@@ -413,7 +428,7 @@ export const COMPOSIO_TOOLS: Record<ComposioToolId, ComposioToolDef> = {
     sourceType: "SOCIAL",
     needsUserAccount: true,
     paidGateway: false,
-    queries: (ctx) => keywordQueries(ctx, (d) => orQuery(domainQueryTerms(d).slice(0, 3))),
+    queries: (ctx) => watchQueries(ctx, "youtube", (w) => (isSearchWatch(w) ? watchSearchText(w) : undefined)),
     buildArgs: (q, ctx) => ({
       q: q.origin === "phrase" ? quoteIfSpaced(q.query) : q.query,
       part: "snippet",
@@ -675,7 +690,8 @@ export async function runComposioTool(
     try {
       const { data } = await execute(slug, { ...account, arguments: args }, ctx.env);
       stats.costUsd += anyApiCost(data) ?? 0;
-      items.push(...tool.map(data, q, ctx.now));
+      const mapped = tool.map(data, q, ctx.now);
+      items.push(...(q.watch ? mapped.map((i) => ({ ...i, alert: q.watch!.clientName !== null, region: "pl" as const })) : mapped));
     } catch (err) {
       errors.push(`${q.query}: ${errorMessage(err)}`);
       // Błąd uwierzytelnienia / środków dotyczy wszystkich zapytań — nie marnujemy budżetu.

@@ -1,5 +1,6 @@
 import type { MediaItem } from "../../types";
-import { domainQueryTerms, envInt, orQuery, type MediaContext } from "./config";
+import { envInt, type MediaContext } from "./config";
+import { watchHandle, watchHashtag, watchLimit, watchMeta, watchSearchText, watchesFor, type MediaSocialWatch } from "./social";
 import { HttpError, errorMessage, fetchJson, mapLimit, summarizeErrors } from "./http";
 import { titleFromText, truncate } from "./text";
 import { skipped, type MediaConnector } from "./types";
@@ -70,21 +71,29 @@ export function xSearchToItems(
   });
 }
 
-type XQuery = { query: string; domainSlugs: string[]; matchedPhrases: string[] };
+type XQuery = { query: string; maxResults: number; domainSlugs: string[]; matchedPhrases: string[]; requireRelevance: boolean; alert: boolean };
 
+/** Zapytanie X API v2 dla pozycji nasłuchu (składnia v2: -is:retweet, lang:, from:, @). */
+export function xApiQuery(w: MediaSocialWatch): string {
+  const handle = watchHandle(w, "x");
+  if (w.type === "account") return handle ? `from:${handle} -is:retweet` : "";
+  if (w.type === "hashtag") return `#${watchHashtag(w)} lang:pl -is:retweet`;
+  if (w.type === "phrase") return `${watchSearchText(w)} lang:pl -is:retweet`;
+  const parts = [watchSearchText(w), ...(handle ? [`@${handle}`, `from:${handle}`] : [])];
+  return `(${parts.join(" OR ")}) -is:retweet`;
+}
+
+/** Zapytania wyłącznie z konfiguracji nasłuchu social (platforma X), w limicie X_MAX_QUERIES. */
 export function xQueries(ctx: MediaContext): XQuery[] {
   const max = envInt("X_MAX_QUERIES", 3, ctx.env);
-  const phraseQueries: XQuery[] = ctx.phrases.map((p) => ({
-    query: `${/\s/.test(p.phrase) ? `"${p.phrase}"` : p.phrase} -is:retweet`,
-    domainSlugs: p.domainSlug ? [p.domainSlug] : [],
-    matchedPhrases: [p.phrase],
-  }));
-  const domainQueries: XQuery[] = ctx.domains.map((d) => ({
-    query: `(${orQuery(domainQueryTerms(d).slice(0, 4))}) lang:pl -is:retweet`,
-    domainSlugs: [d.slug],
-    matchedPhrases: [],
-  }));
-  return [...phraseQueries, ...domainQueries].slice(0, max);
+  return watchesFor(ctx, "x")
+    .flatMap((w): XQuery[] => {
+      const query = xApiQuery(w);
+      if (!query) return [];
+      const meta = watchMeta(w, { ownPosts: w.type === "account" });
+      return [{ query, maxResults: Math.max(10, watchLimit(w)), ...meta }];
+    })
+    .slice(0, max);
 }
 
 export const xConnector: MediaConnector = {
@@ -95,12 +104,14 @@ export const xConnector: MediaConnector = {
   async run(ctx) {
     const token = ctx.env.X_BEARER_TOKEN?.trim();
     if (!token) return skipped("Brak tokenu X_BEARER_TOKEN (płatny dostęp do API)");
-    const maxResults = Math.min(100, Math.max(10, envInt("X_MAX_RESULTS", 25, ctx.env)));
+    const cap = Math.min(100, Math.max(10, envInt("X_MAX_RESULTS", 25, ctx.env)));
     const errors: string[] = [];
-    const batches = await mapLimit(xQueries(ctx), 1, async (q) => {
+    const queries = xQueries(ctx);
+    if (queries.length === 0) return skipped("Brak pozycji nasłuchu social z platformą X (panel admina → Frazy)");
+    const batches = await mapLimit(queries, 1, async (q) => {
       const params = new URLSearchParams({
         query: q.query,
-        max_results: String(maxResults),
+        max_results: String(Math.min(cap, q.maxResults)),
         "tweet.fields": "created_at,public_metrics,lang,author_id",
         expansions: "author_id",
         "user.fields": "username,name",
@@ -109,7 +120,7 @@ export const xConnector: MediaConnector = {
         const data = await fetchJson<XRecentSearchResponse>(`${API}?${params.toString()}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        return xSearchToItems(data, q);
+        return xSearchToItems(data, q).map((i) => ({ ...i, requireRelevance: q.requireRelevance, alert: q.alert, region: "pl" as const }));
       } catch (err) {
         const hint =
           err instanceof HttpError && (err.status === 402 || err.status === 403)

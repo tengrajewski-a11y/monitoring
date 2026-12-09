@@ -1,8 +1,9 @@
 import type { MediaItem } from "../../types";
-import { domainQueryTerms, envInt, maxAgeDays, type MediaContext } from "./config";
+import { envInt, maxAgeDays, type MediaContext } from "./config";
+import { watchHandle, watchLimit, watchMeta, watchSearchText, watchesFor } from "./social";
 import { HttpError, errorMessage, fetchJson, mapLimit, summarizeErrors } from "./http";
 import { titleFromText, truncate } from "./text";
-import { isFresh, type MediaConnector } from "./types";
+import { isFresh, skipped, type MediaConnector } from "./types";
 
 /**
  * Bluesky — `app.bsky.feed.searchPosts` (AT Protocol).
@@ -13,7 +14,9 @@ import { isFresh, type MediaConnector } from "./types";
  * i public.api.bsky.app. Jeśli ustawiono BLUESKY_HANDLE + BLUESKY_APP_PASSWORD
  * (hasło aplikacji, nie główne hasło konta), loguje się przez PDS (domyślnie
  * https://bsky.social) i wyszukuje jako zalogowany użytkownik — najstabilniejszy wariant.
- * Operator OR w zapytaniach bywa ignorowany, więc wysyłamy osobne zapytania na termin.
+ * Zapytania pochodzą wyłącznie z konfiguracji nasłuchu social (platforma Bluesky):
+ * hashtag/fraza/osoba/instytucja → searchPosts; konto Bluesky (handles.bluesky) → getAuthorFeed
+ * (wpisy własne, publiczne bez logowania). Limit wyników = limit pozycji (≤ 100).
  */
 
 export type BskyPostView = {
@@ -68,25 +71,31 @@ export function bskyPostToItem(
   };
 }
 
-type BskyQuery = { q: string; lang?: string; domainSlugs: string[]; matchedPhrases: string[] };
+type BskyQuery = {
+  /** "search" = app.bsky.feed.searchPosts, "author" = app.bsky.feed.getAuthorFeed */
+  kind: "search" | "author";
+  q: string;
+  lang?: string;
+  limit: number;
+  domainSlugs: string[];
+  matchedPhrases: string[];
+  requireRelevance: boolean;
+  alert: boolean;
+};
 
 export function blueskyQueries(ctx: MediaContext): BskyQuery[] {
-  const termsPerDomain = envInt("BLUESKY_TERMS_PER_DOMAIN", 2, ctx.env);
-  const maxPhrases = envInt("BLUESKY_MAX_PHRASES", 20, ctx.env);
-  const queries: BskyQuery[] = [];
-  for (const d of ctx.domains) {
-    for (const t of domainQueryTerms(d).slice(0, termsPerDomain)) {
-      queries.push({ q: t, lang: "pl", domainSlugs: [d.slug], matchedPhrases: [] });
+  const max = envInt("BLUESKY_MAX_QUERIES", 30, ctx.env);
+  const out: BskyQuery[] = [];
+  for (const w of watchesFor(ctx, "bluesky")) {
+    const limit = watchLimit(w);
+    if (w.type !== "account") {
+      const meta = watchMeta(w);
+      out.push({ kind: "search", q: watchSearchText(w), lang: w.type === "hashtag" || w.type === "phrase" ? "pl" : undefined, limit, ...meta });
     }
+    const handle = watchHandle(w, "bluesky");
+    if (handle) out.push({ kind: "author", q: handle, limit, ...watchMeta(w, { ownPosts: true }) });
   }
-  for (const p of ctx.phrases.slice(0, maxPhrases)) {
-    queries.push({
-      q: /\s/.test(p.phrase) ? `"${p.phrase}"` : p.phrase,
-      domainSlugs: p.domainSlug ? [p.domainSlug] : [],
-      matchedPhrases: [p.phrase],
-    });
-  }
-  return queries;
+  return out.slice(0, max);
 }
 
 async function createSession(env: NodeJS.ProcessEnv): Promise<{ base: string; token: string } | null> {
@@ -110,6 +119,8 @@ export const blueskyConnector: MediaConnector = {
   sourceType: "SOCIAL",
   checkConfig: () => null,
   async run(ctx) {
+    const queries = blueskyQueries(ctx);
+    if (queries.length === 0) return skipped("Brak pozycji nasłuchu social z platformą Bluesky (panel admina → Frazy)");
     const errors: string[] = [];
     let auth: { base: string; token: string } | null = null;
     try {
@@ -119,24 +130,30 @@ export const blueskyConnector: MediaConnector = {
     }
 
     const since = new Date(ctx.now.getTime() - Math.min(maxAgeDays(ctx.env), 7) * 86_400_000).toISOString();
-    const queries = blueskyQueries(ctx);
     // Pierwsza baza, która odpowie poprawnie, jest używana dla kolejnych zapytań.
     let bases = auth ? [auth.base] : [...PUBLIC_BASES];
 
     const batches = await mapLimit(queries, 2, async (q) => {
-      const params = new URLSearchParams({ q: q.q, sort: "latest", limit: "50", since });
-      if (q.lang) params.set("lang", q.lang);
+      const params =
+        q.kind === "search"
+          ? new URLSearchParams({ q: q.q, sort: "latest", limit: String(q.limit), since })
+          : new URLSearchParams({ actor: q.q, limit: String(q.limit), filter: "posts_no_replies" });
+      if (q.kind === "search" && q.lang) params.set("lang", q.lang);
+      const method = q.kind === "search" ? "app.bsky.feed.searchPosts" : "app.bsky.feed.getAuthorFeed";
       let lastErr: unknown;
       for (const base of bases) {
         try {
-          const data = await fetchJson<BskySearchResponse>(
-            `${base}/xrpc/app.bsky.feed.searchPosts?${params.toString()}`,
+          const data = await fetchJson<BskySearchResponse & { feed?: { post: BskyPostView; reason?: unknown }[] }>(
+            `${base}/xrpc/${method}?${params.toString()}`,
             { headers: auth ? { Authorization: `Bearer ${auth.token}` } : {} },
           );
           if (bases[0] !== base) bases = [base, ...bases.filter((b) => b !== base)];
-          return (data.posts ?? [])
+          // getAuthorFeed: pomijamy podania dalej (reason = repost) — tylko wpisy konta.
+          const posts = q.kind === "search" ? (data.posts ?? []) : (data.feed ?? []).filter((f) => !f.reason).map((f) => f.post);
+          return posts
             .map((p) => bskyPostToItem(p, q))
-            .filter((i): i is MediaItem => i !== null);
+            .filter((i): i is MediaItem => i !== null)
+            .map((i): MediaItem => ({ ...i, requireRelevance: q.requireRelevance, alert: q.alert, region: "pl" }));
         } catch (err) {
           lastErr = err;
           if (!(err instanceof HttpError && (err.status === 403 || err.status === 401))) break;
