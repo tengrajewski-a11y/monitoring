@@ -1,0 +1,17 @@
+[
+ {
+  "type": "post",
+  "id": "7401000000000000001",
+  "linkedinUrl": "https://www.linkedin.com/posts/ministerstwo-zdrowia_refundacja-activity-7401000000000000001-Ab12",
+  "content": "Lista leków refundowanych na styczeń 2027 jest już dostępna.",
+  "author": {
+   "universalName": "ministerstwo-zdrowia",
+   "publicIdentifier": null,
+   "type": "company",
+   "name": "Ministerstwo Zdrowia",
+   "linkedinUrl": "https://www.linkedin.com/company/ministerstwo-zdrowia/"
+  },
+  "postedAt": { "timestamp": 1796637600, "date": "2026-12-07T10:00:00.000Z" },
+  "engagement": { "likes": 120, "comments": 8, "shares": 15 }
+ }
+]

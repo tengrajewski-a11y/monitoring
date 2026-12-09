@@ -121,7 +121,10 @@ export function isSearchWatch(w: Pick<MediaSocialWatch, "type">): boolean {
 export function watchHandle(w: MediaSocialWatch, platform: SocialPlatform): string | undefined {
   const h = w.handles[platform];
   if (h) return h;
-  if (w.type === "account") return normalizeHandle(platform, w.value) || undefined;
+  if (w.type === "account") {
+    const h = normalizeHandle(platform, w.value);
+    return h && !/\s/.test(h) ? h : undefined; // „Orlen konto” to nie nazwa konta
+  }
   return undefined;
 }
 

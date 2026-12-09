@@ -516,12 +516,12 @@ export function planApifyRuns(ctx: MediaContext): { plans: ApifyRunPlan[]; skipp
     const groups = mode.batch ? chunk(selected, perRunQueries) : selected.map((w) => [w]);
     for (const group of groups) {
       const label = `${mode.label}: ${group.map((w) => w.value).join(", ")}`;
-      if (plans.length >= maxRuns) {
-        skippedNotes.push({ platform: mode.platform, note: `${label} — limit uruchomień (APIFY_MAX_RUNS_PER_RUN=${maxRuns})` });
-        continue;
-      }
       if (mode.pricing.minChargeUsd > maxCharge) {
         skippedNotes.push({ platform: mode.platform, note: `${label} — minimalna opłata aktora ${mode.pricing.minChargeUsd} USD > APIFY_MAX_CHARGE_USD=${maxCharge}` });
+        continue;
+      }
+      if (plans.length >= maxRuns) {
+        skippedNotes.push({ platform: mode.platform, note: `${label} — limit uruchomień (APIFY_MAX_RUNS_PER_RUN=${maxRuns})` });
         continue;
       }
       const wanted = group.reduce((s, w) => s + watchLimit(w), 0);
