@@ -141,6 +141,9 @@ export async function startLocalServices({ userData, paths, cfg, admin, progress
     log(`DATABASE_URL=${maskUrl(databaseUrl)}`);
     await server.start(appPort, {
       ...LOCAL_SERVER_DEFAULTS,
+      // Zdjęcia z dziennika agencji — w folderze danych aplikacji (przetrwają aktualizacje;
+      // można nadpisać w server.env).
+      UPLOADS_DIR: path.join(userData, "uploads"),
       ...readServerEnvFile(userData),
       DATABASE_URL: databaseUrl,
       AUTH_SECRET: secrets.authSecret,

@@ -484,7 +484,6 @@ export async function getJournalFormOptions(viewer: Viewer) {
     prisma.client.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.mp.findMany({
       orderBy: [{ active: "desc" }, { lastName: "asc" }, { firstName: "asc" }],
-      distinct: ["sejmId"],
       select: { id: true, firstLastName: true, club: true, active: true, term: true },
       take: 1500,
     }),
