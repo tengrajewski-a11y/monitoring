@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Newsreader } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
+import { getDomainFilter } from "@/lib/domain-filter.server";
 import { AppShell } from "@/components/shell/AppShell";
 import { THEME_SCRIPT } from "@/components/shell/theme-script";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -58,8 +59,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f8fb" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0c14" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c111b" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -68,6 +69,8 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const user = await getCurrentUser();
+  // Globalny filtr branż (ciasteczko) — stan dla powłoki; strony filtrują dane same.
+  const domainFilter = user ? await getDomainFilter(user) : null;
 
   return (
     <html
@@ -81,7 +84,20 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full bg-background text-foreground">
         <ToastProvider>
           {user ? (
-            <AppShell user={{ name: user.name, email: user.email, role: user.role }}>{children}</AppShell>
+            <AppShell
+              user={{ name: user.name, email: user.email, role: user.role }}
+              domainFilter={{
+                domains: (domainFilter?.domains ?? []).map((d) => ({
+                  slug: d.slug,
+                  name: d.name,
+                  color: d.color,
+                  icon: d.icon,
+                })),
+                selected: domainFilter?.globalSlugs ?? [],
+              }}
+            >
+              {children}
+            </AppShell>
           ) : (
             <main id="tresc">{children}</main>
           )}

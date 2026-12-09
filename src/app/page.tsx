@@ -1,20 +1,25 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
-import { ArrowRight, Bell, CalendarDays, FileStack, Newspaper, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowRight, Bell, CalendarDays, CirclePlus, FileStack, Newspaper } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { isStaffRole } from "@/lib/roles";
-import { getOverview, type TimelineEntry } from "@/lib/overview";
-import { CHANNELS, CHANNEL_GROUP_LABEL, type ChannelGroup } from "@/lib/channels";
+import { UPCOMING_DAYS, getOverview, type TimelineEntry } from "@/lib/overview";
 import { pluralizePL } from "@/lib/labels";
+import { CHANNELS, channelForSource, type ChannelId } from "@/lib/channels";
 import { htmlToText } from "@/lib/text";
 import { RefreshButton } from "@/components/RefreshButton";
-import { Constellation } from "@/components/dashboard/Constellation";
-import { Tagline } from "@/components/brand/Brand";
+import { Coverage } from "@/components/dashboard/Coverage";
+import { KeyActs } from "@/components/dashboard/KeyActs";
+import { UpcomingSittings } from "@/components/dashboard/UpcomingSittings";
+import { DomainFilterChips } from "@/components/shell/DomainFilter";
+import { getDomainFilter } from "@/lib/domain-filter.server";
 import {
   ChannelIcon,
   DomainChip,
-  DomainDot,
+  DomainIcon,
   EmptyState,
+  EventTypeBadge,
   LinkCard,
   Section,
   SectionLink,
@@ -31,79 +36,99 @@ const dateLong = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numer
 const dateShort = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "short" });
 const timeFmt = new Intl.DateTimeFormat("pl-PL", { hour: "2-digit", minute: "2-digit" });
 
-function greeting(d: Date) {
-  const h = d.getHours();
-  if (h < 5 || h >= 18) return "Dobry wieczór";
-  return "Dzień dobry";
-}
-
-function firstName(name: string | null, email: string) {
-  if (name) return name.split(/\s+/)[0];
-  return email.split("@")[0];
-}
-
 export default async function DashboardPage() {
   const user = await requireUser();
-  const o = await getOverview(user);
+  const df = await getDomainFilter(user);
+  const o = await getOverview(user, df.globalSlugs);
   const now = new Date();
   const k = o.kpis;
-  const totalSignals = o.channels.reduce((s, c) => s + c.count, 0);
+  const filterLabel = df.selected.length
+    ? df.selected.map((d) => d.name).join(", ")
+    : null;
 
   return (
-    <div className="flex flex-col gap-8 lg:gap-10">
-      {/* ── Hero: tagline + konstelacja kanałów ── */}
-      <section
-        aria-labelledby="hero-title"
-        className="relative overflow-hidden rounded-xl border border-border bg-surface shadow-xs"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_85%_40%,var(--glow),transparent_70%)]"
-        />
-        <div className="relative grid items-center gap-2 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-6 lg:p-8">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted first-letter:uppercase">
-              {dateLong.format(now)}
-            </p>
-            <h1
-              id="hero-title"
-              className="font-brand mt-2 text-[1.875rem] font-medium leading-[1.1] tracking-[-0.015em] text-foreground sm:text-[2.375rem]"
-            >
-              {greeting(now)}, {firstName(user.name, user.email)}
-            </h1>
-            <Tagline className="mt-2 block text-[0.9375rem]" />
-            <p className="mt-4 max-w-md text-[0.9375rem] leading-relaxed text-secondary text-pretty">
-              {o.activeChannels} z {o.channels.length} kanałów aktywnych ·{" "}
-              <strong className="font-semibold text-foreground">{nf.format(k.newWeek)}</strong>{" "}
-              {pluralizePL(k.newWeek, "nowa pozycja", "nowe pozycje", "nowych pozycji")} w tygodniu,{" "}
-              <strong className="font-semibold text-foreground">{nf.format(k.changesWeek)}</strong>{" "}
-              {pluralizePL(k.changesWeek, "zmiana", "zmiany", "zmian")} statusu i{" "}
-              <strong className="font-semibold text-foreground">{nf.format(k.sittingsThisWeek)}</strong>{" "}
-              {pluralizePL(k.sittingsThisWeek, "posiedzenie", "posiedzenia", "posiedzeń")} komisji.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              <Link href="/monitoring" className={buttonClasses({ variant: "primary" })}>
-                <FileStack size={16} aria-hidden="true" />
-                Otwórz monitoring
-              </Link>
-              <Link href="/alerty" className={buttonClasses({ variant: "secondary" })}>
-                <Bell size={16} aria-hidden="true" />
-                Alerty
-              </Link>
-              {isStaffRole(user.role) && <RefreshButton />}
-            </div>
+    <div className="flex flex-col gap-6 lg:gap-8">
+      {/* ── Nagłówek: data, podsumowanie, akcje ── */}
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted first-letter:uppercase">
+            {dateLong.format(now)}
             {o.lastSync && (
-              <p className="mt-4 inline-flex items-center gap-1.5 text-xs text-muted">
-                <RefreshCw size={12} aria-hidden="true" />
-                Ostatnia synchronizacja {dateShort.format(o.lastSync)}, {timeFmt.format(o.lastSync)}
-              </p>
+              <span className="font-medium normal-case tracking-normal">
+                {" "}
+                · synchronizacja {dateShort.format(o.lastSync)}, {timeFmt.format(o.lastSync)}
+              </span>
             )}
-          </div>
-          <div className="-mx-2 mt-4 min-w-0 sm:mx-0 lg:mt-0">
-            <Constellation channels={o.channels} total={totalSignals} />
-          </div>
+          </p>
+          <h1 className="font-brand mt-1.5 text-[1.875rem] font-medium leading-[1.1] tracking-[-0.015em] text-foreground sm:text-[2.25rem]">
+            Przegląd
+          </h1>
+          <p className="mt-2 max-w-2xl text-[0.9375rem] leading-relaxed text-secondary text-pretty">
+            {filterLabel ? (
+              <>
+                Branże: <strong className="font-semibold text-foreground">{filterLabel}</strong>.{" "}
+              </>
+            ) : null}
+            <strong className="font-semibold text-foreground">{nf.format(k.newWeek)}</strong>{" "}
+            {pluralizePL(k.newWeek, "nowa pozycja", "nowe pozycje", "nowych pozycji")} w tygodniu,{" "}
+            <strong className="font-semibold text-foreground">{nf.format(k.changesWeek)}</strong>{" "}
+            {pluralizePL(k.changesWeek, "zmiana", "zmiany", "zmian")} w procesach i{" "}
+            <strong className="font-semibold text-foreground">{nf.format(k.sittingsThisWeek)}</strong>{" "}
+            {pluralizePL(k.sittingsThisWeek, "posiedzenie", "posiedzenia", "posiedzeń")} komisji.
+          </p>
         </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Link href="/monitoring" className={buttonClasses({ variant: "primary" })}>
+            <FileStack size={16} aria-hidden="true" />
+            Monitoring
+          </Link>
+          <Link href="/alerty" className={buttonClasses({ variant: "secondary" })}>
+            <Bell size={16} aria-hidden="true" />
+            Alerty
+          </Link>
+          {isStaffRole(user.role) && <RefreshButton />}
+        </div>
+      </header>
+
+      {/* ── Globalny filtr branż (ten sam stan co w pasku bocznym) ── */}
+      <section aria-labelledby="branze-title" className="flex flex-col gap-2.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="branze-title" className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+            Branże
+          </h2>
+          <p className="hidden text-xs text-muted sm:block">Wybór obowiązuje w całej aplikacji i jest zapamiętywany.</p>
+        </div>
+        <DomainFilterChips counts={o.domainTotals} label="Filtr branż" />
       </section>
+
+      {/* ── Najważniejsze: nadchodzące posiedzenia komisji + kluczowe akty prawne ── */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-6">
+        <Section
+          id="nadchodzace"
+          title="Nadchodzące posiedzenia komisji"
+          description={`Najbliższe ${UPCOMING_DAYS} dni${o.filtered ? " · komisje właściwe dla wybranych branż" : ""}`}
+          action={<SectionLink href="/komisje">Wszystkie komisje</SectionLink>}
+        >
+          <UpcomingSittings
+            sittings={o.upcoming}
+            inHorizon={o.upcomingInHorizon}
+            horizonDays={UPCOMING_DAYS}
+            domains={df.domains}
+            filtered={o.filtered}
+          />
+        </Section>
+        <Section
+          id="akty"
+          title="Kluczowe akty prawne"
+          description={`Ustawy, projekty i rozporządzenia z ruchem w procesie${o.filtered ? " · wybrane branże" : ""}`}
+          action={<SectionLink href="/monitoring?status=W_TOKU">Projekty w toku</SectionLink>}
+        >
+          <KeyActs acts={o.keyActs} filtered={o.filtered} />
+        </Section>
+      </div>
+
+      {/* ── Zasięg źródeł (zamiast konstelacji) ── */}
+      <Coverage channels={o.channels} filtered={o.filtered} />
 
       {/* ── KPI ── */}
       <section aria-label="Najważniejsze liczby" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -114,15 +139,17 @@ export default async function DashboardPage() {
           trend={k.newTrend}
           trendLabels={k.dayLabels}
           href="/monitoring"
-          icon={<Sparkles size={15} aria-hidden="true" />}
+          color="#15803D"
+          icon={<CirclePlus size={15} aria-hidden="true" />}
         />
         <StatTile
-          label="Zmiany statusu"
+          label="Zmiany w procesach"
           value={nf.format(k.changesWeek)}
           hint="w ostatnich 7 dniach"
           trend={k.changeTrend}
           trendLabels={k.dayLabels}
           href="/alerty"
+          color="#B45309"
           icon={<Bell size={15} aria-hidden="true" />}
         />
         <StatTile
@@ -132,6 +159,7 @@ export default async function DashboardPage() {
           trend={k.sittingWeeks}
           trendLabels={k.weekLabels}
           href="/komisje"
+          color="#B3263A"
           icon={<CalendarDays size={15} aria-hidden="true" />}
         />
         <StatTile
@@ -141,12 +169,13 @@ export default async function DashboardPage() {
           trend={k.mediaTotal > 0 ? k.mediaTrend : undefined}
           trendLabels={k.dayLabels}
           href="/media"
+          color="#0F766E"
           icon={<Newspaper size={15} aria-hidden="true" />}
         />
       </section>
 
       {/* ── Co się zmieniło + posiedzenia ── */}
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-6">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-6">
         <Section
           id="zmiany"
           title="Co się zmieniło"
@@ -166,14 +195,10 @@ export default async function DashboardPage() {
         <div className="flex flex-col gap-8">
           <Section
             id="posiedzenia"
-            title={o.upcoming.length ? "Najbliższe posiedzenia" : "Ostatnie posiedzenia"}
+            title="Ostatnie posiedzenia"
             action={<SectionLink href="/komisje">Komisje</SectionLink>}
           >
-            <Sittings sittings={o.upcoming.length ? o.upcoming : o.recentSittings} upcoming={o.upcoming.length > 0} />
-          </Section>
-
-          <Section id="kanaly" title="Kanały" description={`${o.activeChannels} aktywnych z ${o.channels.length}`}>
-            <ChannelList channels={o.channels} />
+            <Sittings sittings={o.recentSittings.slice(0, 6)} upcoming={false} />
           </Section>
         </div>
       </div>
@@ -181,15 +206,20 @@ export default async function DashboardPage() {
       {/* ── Dziedziny ── */}
       <Section
         id="dziedziny"
-        title="Dziedziny"
-        description="Aktywność w obszarach polityk publicznych"
+        title="Branże"
+        description={o.filtered ? "Wybrane branże — aktywność w tym tygodniu" : "Aktywność w obszarach polityk publicznych"}
         action={<SectionLink href="/dziedziny">Wszystkie dziedziny</SectionLink>}
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {o.domains.map((d) => (
-            <LinkCard key={d.id} href={`/monitoring?dziedzina=${d.slug}`} className="flex flex-col">
-              <div className="flex items-start gap-2">
-                <DomainDot color={d.color} className="mt-1.5 h-2.5 w-2.5" />
+            <LinkCard
+              key={d.id}
+              href={`/monitoring?dziedzina=${d.slug}`}
+              className="dm-card flex flex-col"
+              style={{ "--d": d.color } as CSSProperties}
+            >
+              <div className="flex items-start gap-2.5">
+                <DomainIcon icon={d.icon} slug={d.slug} color={d.color} size="md" />
                 <h3 className="line-clamp-2 min-h-[2.75em] text-sm font-semibold leading-snug text-foreground">{d.name}</h3>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -198,7 +228,7 @@ export default async function DashboardPage() {
                 </span>
                 <span className="text-xs text-muted">{pluralizePL(d.total, "pozycja", "pozycje", "pozycji")}</span>
               </div>
-              <p className={`tnum mt-0.5 text-xs font-medium ${d.newWeek > 0 ? "text-accent-text" : "text-muted"}`}>
+              <p className={`tnum mt-0.5 text-xs font-medium ${d.newWeek > 0 ? "text-brass-text" : "text-muted"}`}>
                 {d.newWeek > 0 ? `+${nf.format(d.newWeek)} w tym tygodniu` : "bez zmian w tym tygodniu"}
               </p>
               {d.latest.length > 0 && (
@@ -223,6 +253,10 @@ export default async function DashboardPage() {
   );
 }
 
+function channelColor(channel: string) {
+  return (CHANNELS[channel as ChannelId] ?? channelForSource(channel))?.color ?? "var(--subtle)";
+}
+
 function Timeline({ entries }: { entries: TimelineEntry[] }) {
   return (
     <ol className="relative overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
@@ -230,13 +264,24 @@ function Timeline({ entries }: { entries: TimelineEntry[] }) {
         <li key={e.id} className="border-b border-border last:border-0">
           <Link
             href={e.href}
-            className="group flex gap-3 px-4 py-3.5 transition-colors hover:bg-sunken/70 focus-visible:outline-offset-[-2px] sm:px-5"
+            style={{ "--c": channelColor(e.channel) } as CSSProperties}
+            className="ch-rail group flex gap-3 px-4 py-3 transition-colors hover:bg-sunken/70 focus-visible:outline-offset-[-2px] sm:px-5"
           >
             <ChannelIcon channel={e.channel} size="md" className="mt-0.5" />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <p className="text-[0.8125rem] font-medium text-accent-text">{e.label}</p>
-                <time dateTime={e.date.toISOString()} className="tnum text-xs text-muted">
+              <div className="flex min-w-0 items-center gap-2">
+                {e.kind === "posiedzenie" ? (
+                  <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-[5px] border border-border bg-sunken px-1.5 text-[0.6875rem] font-semibold text-secondary">
+                    <CalendarDays size={12} aria-hidden="true" />
+                    Posiedzenie
+                  </span>
+                ) : (
+                  <EventTypeBadge type={e.eventType} />
+                )}
+                <p className="min-w-0 flex-1 truncate text-[0.8125rem] text-secondary" title={e.label}>
+                  {e.kind === "posiedzenie" ? e.label.replace(/^Posiedzenie /, "") : e.label}
+                </p>
+                <time dateTime={e.date.toISOString()} className="tnum shrink-0 text-xs text-muted">
                   {dateShort.format(e.date)}
                 </time>
               </div>
@@ -305,44 +350,5 @@ function Sittings({ sittings, upcoming }: { sittings: SittingRow[]; upcoming: bo
         </li>
       ))}
     </ul>
-  );
-}
-
-function ChannelList({ channels }: { channels: { id: keyof typeof CHANNELS; count: number; live: boolean | null }[] }) {
-  const groups = (Object.keys(CHANNEL_GROUP_LABEL) as ChannelGroup[]).map((g) => ({
-    g,
-    items: channels.filter((c) => CHANNELS[c.id].group === g),
-  }));
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-xs">
-      <dl className="flex flex-col gap-3">
-        {groups.map(({ g, items }) => (
-          <div key={g}>
-            <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-muted">
-              {CHANNEL_GROUP_LABEL[g]}
-            </dt>
-            <dd className="mt-1.5 flex flex-wrap gap-1.5">
-              {items.map((c) => (
-                <span
-                  key={c.id}
-                  title={
-                    c.count > 0
-                      ? `${CHANNELS[c.id].label}: ${nf.format(c.count)}${c.live === false ? " (dane przykładowe)" : ""}`
-                      : `${CHANNELS[c.id].label}: w przygotowaniu`
-                  }
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-md border pl-0.5 pr-2 text-xs font-medium ${
-                    c.count > 0 ? "border-border bg-surface text-secondary" : "border-dashed border-border text-muted"
-                  }`}
-                >
-                  <ChannelIcon channel={c.id} size="sm" className={c.count > 0 ? undefined : "opacity-50 grayscale"} />
-                  {CHANNELS[c.id].short}
-                  {c.count > 0 && <span className="tnum text-muted">{nf.format(c.count)}</span>}
-                </span>
-              ))}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
   );
 }

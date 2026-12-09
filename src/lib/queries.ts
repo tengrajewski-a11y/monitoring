@@ -75,7 +75,10 @@ export async function getDomainsOverview(viewer: Viewer) {
 }
 
 export type ItemFilters = {
+  /** Pojedyncza dziedzina z parametru URL (`?dziedzina=`). Ma pierwszeństwo przed `domainSlugs`. */
   domainSlug?: string;
+  /** Globalny filtr branż (ciasteczko) — pozycja z co najmniej jedną z dziedzin. */
+  domainSlugs?: string[];
   source?: SourceType;
   status?: ItemStatus;
   q?: string;
@@ -111,12 +114,26 @@ export function buildSearchWhere(q: string): Prisma.MonitoringItemWhereInput {
   };
 }
 
+/**
+ * Warunek dziedziny: pojedynczy slug z URL albo lista z globalnego filtra branż.
+ * Zwraca null, gdy brak zawężenia. Zawsze łączony przez AND z zakresem widoczności.
+ */
+export function domainFilterWhere(filters: {
+  domainSlug?: string;
+  domainSlugs?: string[];
+}): Prisma.MonitoringItemWhereInput | null {
+  if (filters.domainSlug) return { domains: { some: { domain: { slug: filters.domainSlug } } } };
+  if (filters.domainSlugs?.length) return { domains: { some: { domain: { slug: { in: filters.domainSlugs } } } } };
+  return null;
+}
+
 /** Łączy filtry użytkownika z zakresem widoczności (AND — filtry nie mogą poszerzyć zakresu). */
 export function buildItemWhere(filters: ItemFilters, scope: AccessScope): Prisma.MonitoringItemWhereInput {
   const and: Prisma.MonitoringItemWhereInput[] = [itemScopeWhere(scope)];
   if (filters.source) and.push({ source: filters.source });
   if (filters.status) and.push({ status: filters.status });
-  if (filters.domainSlug) and.push({ domains: { some: { domain: { slug: filters.domainSlug } } } });
+  const domain = domainFilterWhere(filters);
+  if (domain) and.push(domain);
   if (filters.q) and.push(buildSearchWhere(filters.q));
   return { AND: and };
 }
@@ -221,13 +238,14 @@ export async function getCommitteeByCode(viewer: Viewer, code: string) {
 }
 
 /** Ostatnie zdarzenia (nowe pozycje / zmiany statusu i etapu) — zasila stronę "Alerty". */
-export async function getRecentEvents(viewer: Viewer, filters: { domainSlug?: string } = {}, take = 50) {
+export async function getRecentEvents(
+  viewer: Viewer,
+  filters: { domainSlug?: string; domainSlugs?: string[] } = {},
+  take = 50,
+) {
   const scope = await resolveAccessScope(viewer);
   const itemWhere: Prisma.MonitoringItemWhereInput = {
-    AND: [
-      itemScopeWhere(scope),
-      filters.domainSlug ? { domains: { some: { domain: { slug: filters.domainSlug } } } } : {},
-    ],
+    AND: [itemScopeWhere(scope), domainFilterWhere(filters) ?? {}],
   };
   return prisma.itemEvent.findMany({
     where: { item: itemWhere },

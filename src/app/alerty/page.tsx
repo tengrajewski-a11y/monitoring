@@ -1,11 +1,16 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { BellOff } from "lucide-react";
-import { getDomains, getRecentEvents } from "@/lib/queries";
+import { getRecentEvents } from "@/lib/queries";
+import { getDomainFilter } from "@/lib/domain-filter.server";
+import { channelForSource } from "@/lib/channels";
+import { DomainFilterChips } from "@/components/shell/DomainFilter";
+import { DomainScopeNote } from "@/components/shell/DomainScopeNote";
 import { StatusBadge } from "@/components/badges";
 import { requireUser } from "@/lib/auth";
 import { firstParam } from "@/lib/search-params";
-import { ChannelIcon, DomainChip, EmptyState, FilterChip, PageHeader } from "@/components/ui";
+import { ChannelIcon, DomainChip, EmptyState, EventTypeBadge, PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +29,9 @@ export default async function AlertyPage({
 }) {
   const user = await requireUser();
   const sp = { dziedzina: firstParam((await searchParams).dziedzina)?.slice(0, 100) };
-  const [domains, events] = await Promise.all([
-    getDomains(user),
-    getRecentEvents(user, { domainSlug: sp.dziedzina || undefined }, 80),
-  ]);
+  // Dziedzina z URL ma pierwszeństwo przed globalnym filtrem branż (ciasteczko).
+  const df = await getDomainFilter(user, sp.dziedzina);
+  const events = await getRecentEvents(user, df.query, 80);
 
   // Grupowanie wg dnia wykrycia zmiany.
   const groups: { day: string; events: typeof events }[] = [];
@@ -43,21 +47,11 @@ export default async function AlertyPage({
       <PageHeader
         eyebrow="Legislacja"
         title="Alerty"
-        description="Nowe pozycje oraz zmiany statusu i etapu wykryte przy kolejnych odświeżeniach danych — chronologicznie."
+        description="Nowe pozycje, etapy i zmiany statusu wykryte przy kolejnych odświeżeniach danych — chronologicznie."
       />
 
-      <div className="relative -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
-        <nav aria-label="Filtr dziedziny" className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-          <FilterChip active={!sp.dziedzina} href="/alerty">
-            Wszystkie dziedziny
-          </FilterChip>
-          {domains.map((d) => (
-            <FilterChip key={d.slug} active={sp.dziedzina === d.slug} href={`/alerty?dziedzina=${d.slug}`} color={d.color}>
-              {d.name}
-            </FilterChip>
-          ))}
-        </nav>
-      </div>
+      <DomainFilterChips />
+      {df.urlDomain && <DomainScopeNote urlDomain={df.urlDomain} clearUrlHref="/alerty" />}
 
       {events.length === 0 ? (
         <EmptyState
@@ -77,13 +71,17 @@ export default async function AlertyPage({
                   <li key={event.id} className="border-b border-border last:border-0">
                     <Link
                       href={`/monitoring/${event.item.id}`}
-                      className="group flex gap-3 px-4 py-3.5 transition-colors hover:bg-sunken/70 focus-visible:outline-offset-[-2px] sm:px-5"
+                      style={{ "--c": channelForSource(event.item.source)?.color ?? "var(--subtle)" } as CSSProperties}
+                      className="ch-rail group flex gap-3 px-4 py-3 transition-colors hover:bg-sunken/70 focus-visible:outline-offset-[-2px] sm:px-5"
                     >
                       <ChannelIcon channel={event.item.source} size="md" className="mt-0.5" />
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                          <p className="text-[0.8125rem] font-medium text-accent-text">{event.label}</p>
-                          <time dateTime={event.createdAt.toISOString()} className="tnum text-xs text-muted">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <EventTypeBadge type={event.type} />
+                          <p className="min-w-0 flex-1 truncate text-[0.8125rem] text-secondary" title={event.label}>
+                            {event.label}
+                          </p>
+                          <time dateTime={event.createdAt.toISOString()} className="tnum shrink-0 text-xs text-muted">
                             {timeFmt.format(event.createdAt)}
                           </time>
                         </div>

@@ -4,11 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Search, X } from "lucide-react";
-import { FilterChip } from "./ui/Badge";
 import { Select, controlClasses } from "./ui/Input";
 import { buttonClasses } from "./ui/Button";
-
-type DomainOption = { slug: string; name: string; color: string };
 
 const SOURCES = [
   { value: "", label: "Wszystkie źródła" },
@@ -27,7 +24,11 @@ const STATUSES = [
   { value: "WYCOFANY", label: "Wycofany" },
 ];
 
-export function FilterBar({ domains }: { domains: DomainOption[] }) {
+/**
+ * Fraza, źródło i status monitoringu. Dziedziny filtruje globalny filtr branż
+ * (chipy nad paskiem) albo parametr `?dziedzina=` z linku.
+ */
+export function FilterBar() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [q, setQ] = useState(searchParams.get("q") ?? "");
@@ -42,7 +43,6 @@ export function FilterBar({ domains }: { domains: DomainOption[] }) {
     });
   }
 
-  const activeDomain = searchParams.get("dziedzina") ?? "";
   const hasFilters = ["q", "dziedzina", "zrodlo", "status"].some((k) => searchParams.get(k));
 
   return (
@@ -74,24 +74,6 @@ export function FilterBar({ domains }: { domains: DomainOption[] }) {
           Szukaj
         </button>
       </form>
-
-      <div className="relative -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
-        <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap" role="group" aria-label="Dziedzina">
-          <FilterChip active={activeDomain === ""} onClick={() => updateParam("dziedzina", "")}>
-            Wszystkie dziedziny
-          </FilterChip>
-          {domains.map((d) => (
-            <FilterChip
-              key={d.slug}
-              active={activeDomain === d.slug}
-              color={d.color}
-              onClick={() => updateParam("dziedzina", activeDomain === d.slug ? "" : d.slug)}
-            >
-              {d.name}
-            </FilterChip>
-          ))}
-        </div>
-      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Select

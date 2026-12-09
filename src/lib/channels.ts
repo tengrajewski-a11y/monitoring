@@ -38,7 +38,7 @@ export type Channel = {
 export const CHANNELS: Record<ChannelId, Channel> = {
   SEJM: { id: "SEJM", label: "Sejm RP", short: "Sejm", group: "legislacja", color: "#C2283B", description: "Procesy legislacyjne i druki sejmowe" },
   RCL: { id: "RCL", label: "Rządowe Centrum Legislacji", short: "RCL", group: "legislacja", color: "#2563EB", description: "Projekty rządowe" },
-  DZU: { id: "DZU", label: "Dziennik Ustaw", short: "Dz.U.", group: "legislacja", color: "#7C3AED", description: "Akty opublikowane" },
+  DZU: { id: "DZU", label: "Dziennik Ustaw", short: "Dz.U.", group: "legislacja", color: "#5E4B8B", description: "Akty opublikowane" },
   MP: { id: "MP", label: "Monitor Polski", short: "M.P.", group: "legislacja", color: "#9A6A2F", description: "Uchwały, zarządzenia, obwieszczenia" },
   EUR_LEX: { id: "EUR_LEX", label: "EUR-Lex", short: "EUR-Lex", group: "legislacja", color: "#1D4ED8", description: "Prawo Unii Europejskiej" },
   KOMISJE: { id: "KOMISJE", label: "Komisje sejmowe", short: "Komisje", group: "parlament", color: "#EA580C", description: "Posiedzenia i porządki obrad" },
@@ -77,6 +77,35 @@ export const CHANNEL_GROUP_LABEL: Record<ChannelGroup, string> = {
   media: "Media",
   social: "Social media",
 };
+
+/** Kolor grupy kanałów — nagłówki w wariancie „Pełny kolor”. */
+export const CHANNEL_GROUP_COLOR: Record<ChannelGroup, string> = {
+  legislacja: "#1E3A64",
+  parlament: "#B3263A",
+  media: "#0F766E",
+  social: "#2B5DAA",
+};
+
+/** Strona aplikacji z pozycjami danego kanału (pulpit: pasek zasięgu źródeł). */
+export function channelHref(id: ChannelId): string {
+  switch (id) {
+    case "SEJM":
+    case "RCL":
+    case "EUR_LEX":
+      return `/monitoring?zrodlo=${id}`;
+    case "DZU":
+    case "MP":
+      return "/monitoring?zrodlo=SEJM";
+    case "KOMISJE":
+      return "/komisje";
+    case "POSIEDZENIA":
+      return "/sejm";
+    case "MEDIA":
+      return "/media?typ=MEDIA";
+    default:
+      return `/media?typ=SOCIAL&platforma=${id.toLowerCase()}`;
+  }
+}
 
 const SOURCE_ALIASES: Record<string, ChannelId> = {
   SEJM: "SEJM",

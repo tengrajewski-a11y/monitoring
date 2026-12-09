@@ -10,24 +10,34 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/*
+ * Paleta „Atrament i mosiądz” (feedback #1): granatowy atrament jako akcent
+ * stanu/akcji, ciepły mosiądz jako jedyny akcent wyróżnień (nowości, rdzeń
+ * znaku), ciepłe, jasne neutralne tło. Kolory kanałów i dziedzin niosą
+ * kodowanie treści. Wariant „Pełny kolor” — data-palette="full" (niżej).
+ */
 :root {
   color-scheme: light;
-  --background: #f7f8fb;
+  --background: #f7f6f3;
   --surface: #ffffff;
-  --sunken: #f1f3f7;
+  --sunken: #f0efea;
   --raised: #ffffff;
-  --foreground: #0e1120;
-  --secondary: #3a4052;
-  --muted: #5d6478;
-  --subtle: #868da0;
-  --border: #e3e6ee;
-  --border-strong: #c5cad6;
+  --foreground: #121826;
+  --secondary: #384152;
+  --muted: #5b6372;
+  --subtle: #8a909b;
+  --border: #e4e2dc;
+  --border-strong: #c9c6bd;
 
-  --accent: #4f46e5;
-  --accent-strong: #4338ca;
-  --accent-text: #4338ca;
-  --accent-soft: #eef0ff;
+  --accent: #1e3a64;
+  --accent-strong: #152b4b;
+  --accent-text: #1e3a64;
+  --accent-soft: #e9eef6;
   --accent-contrast: #ffffff;
+
+  --brass: #b7862e;
+  --brass-text: #8c5e17;
+  --brass-soft: #f6eedd;
 
   --success: #15803d;
   --success-soft: #eaf7ef;
@@ -36,64 +46,69 @@
   --danger: #b91c1c;
   --danger-soft: #fdecec;
 
-  --shadow-color: 222 40% 20%;
-  --glow: rgb(79 70 229 / 0.1);
+  --shadow-color: 30 20% 20%;
+  /* Powierzchnie powłoki (pasek boczny / górny) — w „Pełnym kolorze” atramentowe. */
+  --shell-bg: color-mix(in srgb, var(--surface) 82%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --background: #0a0c14;
-    --surface: #121522;
-    --sunken: #0e1019;
-    --raised: #1a1e2e;
-    --foreground: #e9ebf3;
-    --secondary: #c2c7d6;
-    --muted: #959cb0;
-    --subtle: #6b7287;
-    --border: #232839;
-    --border-strong: #353c55;
-    --accent: #6560f0;
-    --accent-strong: #5550e6;
-    --accent-text: #a5a3ff;
-    --accent-soft: #1d1f3d;
+    --background: #0c111b;
+    --surface: #131a26;
+    --sunken: #0f1520;
+    --raised: #1a2231;
+    --foreground: #e8eaee;
+    --secondary: #c3c8d1;
+    --muted: #97a0ae;
+    --subtle: #6b7482;
+    --border: #232c3a;
+    --border-strong: #364154;
+    --accent: #33598f;
+    --accent-strong: #3d6ab3;
+    --accent-text: #a9c1e8;
+    --accent-soft: #172440;
     --accent-contrast: #ffffff;
+    --brass: #d9a54a;
+    --brass-text: #e0b366;
+    --brass-soft: #2a2213;
     --success: #4ade80;
     --success-soft: #12261b;
     --warning: #fbbf24;
     --warning-soft: #2a2110;
     --danger: #f87171;
     --danger-soft: #2c1517;
-    --shadow-color: 230 50% 2%;
-    --glow: rgb(122 118 255 / 0.12);
+    --shadow-color: 220 50% 2%;
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #0a0c14;
-  --surface: #121522;
-  --sunken: #0e1019;
-  --raised: #1a1e2e;
-  --foreground: #e9ebf3;
-  --secondary: #c2c7d6;
-  --muted: #959cb0;
-  --subtle: #6b7287;
-  --border: #232839;
-  --border-strong: #353c55;
-  --accent: #6560f0;
-  --accent-strong: #5550e6;
-  --accent-text: #a5a3ff;
-  --accent-soft: #1d1f3d;
+  --background: #0c111b;
+  --surface: #131a26;
+  --sunken: #0f1520;
+  --raised: #1a2231;
+  --foreground: #e8eaee;
+  --secondary: #c3c8d1;
+  --muted: #97a0ae;
+  --subtle: #6b7482;
+  --border: #232c3a;
+  --border-strong: #364154;
+  --accent: #33598f;
+  --accent-strong: #3d6ab3;
+  --accent-text: #a9c1e8;
+  --accent-soft: #172440;
   --accent-contrast: #ffffff;
+  --brass: #d9a54a;
+  --brass-text: #e0b366;
+  --brass-soft: #2a2213;
   --success: #4ade80;
   --success-soft: #12261b;
   --warning: #fbbf24;
   --warning-soft: #2a2110;
   --danger: #f87171;
   --danger-soft: #2c1517;
-  --shadow-color: 230 50% 2%;
-  --glow: rgb(122 118 255 / 0.12);
+  --shadow-color: 220 50% 2%;
 }
 
 @theme inline {
@@ -112,6 +127,9 @@
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-accent-contrast: var(--accent-contrast);
+  --color-brass: var(--brass);
+  --color-brass-text: var(--brass-text);
+  --color-brass-soft: var(--brass-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -167,7 +185,7 @@
     background: color-mix(in srgb, var(--accent) 22%, transparent);
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -214,10 +232,14 @@
   }
 }
 
-/* Kanały: kolor w zmiennej --c (ustawianej inline). */
+/* ─── Kodowanie kolorem ──────────────────────────────────────────────────
+ * Kanały: kolor w --c, dziedziny: kolor z bazy w --d (ustawiane inline).
+ * Tekst zawsze w tokenach tekstu — kolor niesie znacznik, nie treść.
+ */
 .ch-tile {
   background: color-mix(in srgb, var(--c) 11%, var(--surface));
   color: var(--c);
+  --ch-cut: var(--surface);
 }
 .ch-ink {
   color: var(--c);
@@ -235,7 +257,6 @@
 [data-theme="dark"] .ch-dot {
   background: color-mix(in srgb, var(--c) 70%, #ffffff);
 }
-/* Dziedziny: kolor z bazy w --d; tekst zawsze w tokenie tekstu. */
 .dm-chip {
   background: color-mix(in srgb, var(--d) 9%, transparent);
   border-color: color-mix(in srgb, var(--d) 28%, transparent);
@@ -250,31 +271,187 @@
 [data-theme="dark"] .dm-dot {
   background: color-mix(in srgb, var(--d) 65%, #ffffff);
 }
+/* Ikona dziedziny na kafelku. */
+.dm-tile {
+  background: color-mix(in srgb, var(--d) 11%, var(--surface));
+  color: var(--d);
+}
+.dm-ink {
+  color: var(--d);
+}
+[data-theme="dark"] .dm-tile {
+  background: color-mix(in srgb, var(--d) 26%, var(--surface));
+  color: color-mix(in srgb, var(--d) 40%, #ffffff);
+}
+[data-theme="dark"] .dm-ink {
+  color: color-mix(in srgb, var(--d) 45%, #ffffff);
+}
+/* Karta dziedziny: cienka linia w kolorze dziedziny u góry (stonowany). */
+.dm-card {
+  box-shadow: inset 0 3px 0 0 var(--d), 0 1px 2px hsl(var(--shadow-color) / 0.04);
+}
+[data-theme="dark"] .dm-card {
+  box-shadow: inset 0 3px 0 0 color-mix(in srgb, var(--d) 70%, #ffffff);
+}
+/* Słupki pokrycia kanałów — stonowane: atrament; pełny kolor: kolor kanału. */
+.cov-bar {
+  background: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+/* Znacznik typu zdarzenia (Nowe / Etap / Status / Historia) — kolor w --t. */
+.ev-badge {
+  color: var(--t);
+  background: color-mix(in srgb, var(--t) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--t) 28%, transparent);
+}
+[data-theme="dark"] .ev-badge {
+  color: color-mix(in srgb, var(--t) 40%, #ffffff);
+  background: color-mix(in srgb, var(--t) 20%, var(--surface));
+  border-color: color-mix(in srgb, var(--t) 45%, transparent);
+}
+/* Sparkline — linia wyciszona, punkt końcowy w akcencie (pełny kolor: kolor serii). */
+.spark-line {
+  stroke: var(--subtle);
+}
+.spark-area {
+  fill: var(--accent);
+  opacity: 0.07;
+}
+.spark-dot {
+  fill: var(--accent);
+}
 
-/* Konstelacja kanałów — subtelny ruch, wyłączany przy prefers-reduced-motion. */
-@keyframes omni-pulse {
-  0%, 100% { opacity: 0.35; transform: scale(1); }
-  50% { opacity: 0.08; transform: scale(1.9); }
+/* Górny pasek (telefon/tablet). */
+.shell-top {
+  background: color-mix(in srgb, var(--background) 85%, transparent);
 }
-@keyframes omni-flow {
-  to { stroke-dashoffset: -28; }
+[data-palette="full"] .shell-top {
+  background: var(--shell-bg);
 }
-@keyframes omni-core {
-  0%, 100% { opacity: 0.16; transform: scale(1); }
-  50% { opacity: 0.05; transform: scale(1.35); }
+
+/* ─── Wariant „Pełny kolor” (data-palette="full" na <html>) ─────────────
+ * Ten sam układ, bogatsze użycie koloru: atramentowa powłoka, kolorowe
+ * nagłówki kanałów i dziedzin, tonowane karty, wykresy w kolorach serii.
+ */
+:root[data-palette="full"] {
+  --accent: #1f4e96;
+  --accent-strong: #183e78;
+  --accent-text: #1f4e96;
+  --accent-soft: #e5edf9;
+  --background: #f4f3ef;
 }
-.omni-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: omni-pulse 7s ease-in-out infinite;
+:root[data-palette="full"][data-theme="dark"] {
+  --accent: #2f63b5;
+  --accent-strong: #3b72c8;
+  --accent-text: #a9c6f0;
+  --accent-soft: #162a4d;
+  --background: #0b1019;
 }
-.omni-flow {
-  animation: omni-flow 2.8s linear infinite;
+/* Powłoka w atramencie: lokalne nadpisanie tokenów w poddrzewie. */
+[data-palette="full"] .shell-ink {
+  --surface: #16243f;
+  --raised: #1c2d4d;
+  --sunken: #112036;
+  --foreground: #f3f5f9;
+  --secondary: #d3dae6;
+  --muted: #a7b3c7;
+  --subtle: #7f8ca3;
+  --border: #263858;
+  --border-strong: #3a5079;
+  --accent-soft: #2a426b;
+  --accent-text: #ffffff;
+  --shell-bg: #16243f;
+  color-scheme: dark;
 }
-.omni-core {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: omni-core 6s ease-in-out infinite;
+[data-palette="full"][data-theme="dark"] .shell-ink {
+  --surface: #101b30;
+  --raised: #16243f;
+  --sunken: #0c1526;
+  --shell-bg: #101b30;
+}
+[data-palette="full"] .shell-ink .tt-logo {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+[data-palette="full"] .ch-tile {
+  background: var(--c);
+  color: #ffffff;
+  --ch-cut: var(--c);
+}
+[data-palette="full"][data-theme="dark"] .ch-tile {
+  background: color-mix(in srgb, var(--c) 85%, #000000);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+[data-palette="full"] .dm-chip {
+  background: color-mix(in srgb, var(--d) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--d) 45%, transparent);
+}
+[data-palette="full"] .dm-tile {
+  background: var(--d);
+  color: #ffffff;
+}
+[data-palette="full"] .dm-card {
+  background: color-mix(in srgb, var(--d) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--d) 30%, var(--border));
+  box-shadow: inset 0 4px 0 0 var(--d), 0 1px 2px hsl(var(--shadow-color) / 0.04);
+}
+[data-palette="full"][data-theme="dark"] .dm-card {
+  background: color-mix(in srgb, var(--d) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--d) 40%, var(--border));
+}
+/* Nagłówek w kolorze kanału/dziedziny (tylko pełny kolor). */
+[data-palette="full"] .fc-head {
+  background: color-mix(in srgb, var(--c, var(--d)) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--c, var(--d)) 30%, var(--border));
+}
+[data-palette="full"][data-theme="dark"] .fc-head {
+  background: color-mix(in srgb, var(--c, var(--d)) 22%, var(--surface));
+}
+[data-palette="full"] .fc-head-ink {
+  color: color-mix(in srgb, var(--c, var(--d)) 75%, var(--foreground));
+}
+[data-palette="full"][data-theme="dark"] .fc-head-ink {
+  color: color-mix(in srgb, var(--c, var(--d)) 45%, #ffffff);
+}
+/* Wiersze osi czasu: pionowa szyna w kolorze kanału. */
+[data-palette="full"] .ch-rail {
+  box-shadow: inset 3px 0 0 0 var(--c);
+}
+[data-palette="full"] .cov-bar {
+  background: var(--c);
+}
+[data-palette="full"][data-theme="dark"] .cov-bar {
+  background: color-mix(in srgb, var(--c) 70%, #ffffff);
+}
+[data-palette="full"] .ev-badge {
+  background: var(--t);
+  border-color: var(--t);
+  color: #ffffff;
+}
+[data-palette="full"][data-theme="dark"] .ev-badge {
+  background: color-mix(in srgb, var(--t) 70%, var(--surface));
+  border-color: transparent;
+  color: #ffffff;
+}
+[data-palette="full"] .stat-tint {
+  background: color-mix(in srgb, var(--s, var(--accent)) 6%, var(--surface));
+  border-color: color-mix(in srgb, var(--s, var(--accent)) 25%, var(--border));
+}
+[data-palette="full"][data-theme="dark"] .stat-tint {
+  background: color-mix(in srgb, var(--s, var(--accent)) 14%, var(--surface));
+}
+[data-palette="full"] .spark-line {
+  stroke: var(--s, var(--accent));
+}
+[data-palette="full"] .spark-area {
+  fill: var(--s, var(--accent));
+  opacity: 0.14;
+}
+[data-palette="full"] .spark-dot {
+  fill: var(--s, var(--accent));
+}
+[data-palette="full"] .stat-icon {
+  color: var(--s, var(--accent));
 }
 
 @media (prefers-reduced-motion: reduce) {

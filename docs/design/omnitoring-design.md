@@ -13,10 +13,12 @@ znajduje się w `src/app/globals.css` (tokeny), `src/components/ui/`
 
 ## 1. Zasady
 
-1. **Lekko, ale z rozmachem.** Dużo światła i powietrza, cienkie linie,
-   subtelne tła — a jednocześnie od pierwszego ekranu widać skalę: liczba
-   kanałów, liczniki na żywo, „konstelacja” źródeł zbiegających się w jeden
-   punkt. Moc pokazujemy *danymi*, nie ciężką grafiką.
+1. **Lekko, ale poważnie.** Dużo światła i powietrza, cienkie linie — ale
+   charakter produktu public affairs / legal intelligence, nie „aplikacji AI”
+   (feedback #1: bez fioletu, poświat, orbit i powitań). Skalę pokazujemy
+   *danymi*: pasek „Zasięg źródeł” z liczbami per kanał, a na samej górze
+   pulpitu to, co najważniejsze — nadchodzące posiedzenia komisji i kluczowe
+   akty prawne.
 2. **Jedna inteligencja, wiele kanałów.** Każdy element ma kanał (skąd
    pochodzi) i dziedzinę (czego dotyczy). Kanał = ikona + kolor kanału;
    dziedzina = kropka w kolorze dziedziny. Te dwa kody są spójne w całej
@@ -24,9 +26,10 @@ znajduje się w `src/app/globals.css` (tokeny), `src/components/ui/`
 3. **Najpierw zmiana, potem archiwum.** Ekrany zaczynają się od tego, co
    nowe i co się zmieniło („Co się zmieniło”, „Nowe dziś”), pełne listy są
    krok dalej.
-4. **Spokojna hierarchia.** Jeden akcent (indygo) na ekran dla głównej akcji
-   i stanu aktywnego. Reszta to neutralne odcienie, kolory kanałów i dziedzin
-   tylko jako małe znaczniki.
+4. **Spokojna hierarchia.** Atrament (granat) dla głównej akcji i stanu
+   aktywnego, mosiądz jako jedyny ciepły akcent wyróżnień (nowości, rdzeń
+   znaku). Kolory kanałów i dziedzin niosą kodowanie treści; wariant „Pełny
+   kolor” używa ich śmielej.
 5. **Telefon to pełnoprawny ekran.** Dolny pasek z pięcioma celami, arkusz
    „Więcej”, karty zamiast tabel, cele dotykowe ≥ 44 px.
 6. **Dostępność jest domyślna.** Kontrast AA, widoczny fokus, pełna obsługa
@@ -37,9 +40,9 @@ znajduje się w `src/app/globals.css` (tokeny), `src/components/ui/`
 
 ### Symbol
 Pierścień z **pięciu segmentów** (kanały: legislacja, parlament, media,
-social, AI) wokół **jednego rdzenia** (inteligencja). Czyta się jako litera
-„O” (Omni), oko i orbita jednocześnie. Rdzeń jest zawsze w kolorze akcentu,
-segmenty w kolorze tekstu.
+social, analiza) wokół **jednego rdzenia**. Czyta się jako litera „O” (Omni)
+i pieczęć. Rdzeń jest zawsze w **mosiądzu** (`--brass`), segmenty w kolorze
+tekstu.
 
 - Źródła: `public/brand/omnitoring-symbol.svg` (+ `-dark`, `-mono`).
 - W kodzie: `<BrandMark />` (`src/components/brand/BrandMark.tsx`) — rysowany
@@ -61,8 +64,9 @@ akcentem. Miejsca: ekran logowania, nagłówek pulpitu, obraz OG, instalator.
 Nie używamy go w nagłówkach list ani w komunikatach.
 
 ### Ikona aplikacji
-Kafel z gradientem indygo (`#6A62F7 → #3A31C2`), biały symbol, promień
-22% boku. Źródło `public/brand/omnitoring-app-icon.svg`, PNG 1024/512/192
+Kafel z gradientem atramentu (`#2A4F86 → #14233F`), biały pierścień,
+mosiężny rdzeń (`#D9A54A`), promień 22% boku. Obraz OG: wordmark + spis
+źródeł (bez konstelacji). Źródło `public/brand/omnitoring-app-icon.svg`, PNG 1024/512/192
 w `public/brand/`, favicon i apple-icon w `src/app/`. Generatory:
 `scripts/brand/`.
 
@@ -108,12 +112,26 @@ tracking 0.08em, kolor `muted`.
 | `border` | `#E3E6EE` | `#232839` | obramowania |
 | `border-strong` | `#C5CAD6` | `#353C55` | pola formularzy, separatory aktywne |
 
-### Akcent — „Omni Indigo”
-`accent #4F46E5` (biały tekst 6.3:1), `accent-strong #4338CA` (hover, tekst
-linków 7.9:1), `accent-soft #EEF0FF` (tło stanu aktywnego). W ciemnym:
-`accent #6560F0` (przycisk, biały tekst 4.7:1), `accent-text #A5A3FF`,
-`accent-soft #1D1F3D`. Akcent = stan aktywny, główna akcja, rdzeń znaku,
-fokus. Nigdy jako kolor serii danych obok kanałów.
+### Paleta „Atrament i mosiądz” (feedback #1)
+Neutralne są lekko ciepłe: tło `#F7F6F3`, `sunken #F0EFEA`, obramowania
+`#E4E2DC`, tekst `#121826`, `muted #5B6372` (5.6:1 na tle). Ciemny: tło
+`#0C111B`, powierzchnia `#131A26`, `muted #97A0AE` (6.6:1).
+
+Akcent — **atrament**: `accent #1E3A64` (biały tekst 11.4:1), `accent-soft
+#E9EEF6`; w ciemnym `accent #33598F` (biały 7.1:1), `accent-text #A9C1E8`
+(9.5:1). Akcent = stan aktywny, główna akcja, fokus (`accent-text`).
+**Mosiądz**: `brass #B7862E` (znak, linie), `brass-text #8C5E17` (5.6:1 —
+„+N w tym tygodniu”, „za 7 dni”, druga część taglinu), ciemny `#E0B366`.
+
+### Wariant „Pełny kolor”
+Atrybut `data-palette="full"` na `<html>` (localStorage `omni-palette`,
+przełącznik „Stonowany / Pełny kolor” w menu użytkownika obok motywu; działa w
+jasnym i ciemnym). Zmienia: powłokę (pasek boczny i górny) na atramentową
+(`.shell-ink` nadpisuje tokeny lokalnie), kafelki kanałów i dziedzin na
+pełne kolory, nagłówki grup kanałów (`.fc-head`), tonowane karty dziedzin
+(`.dm-card`), kafle KPI i sparkline w kolorze serii (`.stat-tint`, `--s`),
+szynę w kolorze kanału na osiach czasu (`.ch-rail`), wypełnione znaczniki
+typów zdarzeń. Układ i treść bez zmian — tylko CSS.
 
 ### Statusy (zarezerwowane)
 sukces `#15803D` / `#4ADE80`, ostrzeżenie `#B45309` / `#FBBF24`, błąd
@@ -125,8 +143,11 @@ traktuje je jako **dowolny hex**: kropka w pełnym kolorze, tło chipu
 `color-mix(… 10%, transparent)`, **tekst zawsze w tokenie tekstu** (nie w
 kolorze dziedziny — gwarancja kontrastu). Wartości domyślne (dopracowane):
 Energetyka i klimat `#1E6F5C`, Zdrowie i farmacja `#8E3B46`, Cyfryzacja i
-telekomunikacja `#2A4B8D`, Handel i e-commerce `#B8722A`, Tytoń i wyroby nikotynowe
-`#6E6A2F` (oliwkowy). Siatki dziedzin są niezależne od liczby dziedzin
+telekomunikacja `#2A4B8D`, Technologie i AI `#6B3FA0`, Handel i e-commerce
+`#B8722A`, Tytoń i wyroby nikotynowe `#6E6A2F` (oliwkowy). Ikony dziedzin
+(`<DomainIcon />`, klucz `Domain.icon`): bolt → Zap, cross → HeartPulse,
+cpu → MonitorSmartphone, sparkles → **Microchip** (iskry zarezerwowane dla
+funkcji AI), shopping-bag → ShoppingBag, leaf → Leaf. Siatki dziedzin są niezależne od liczby dziedzin
 (`repeat(auto-fit, minmax(…))`) — dodanie kolejnej nie wymaga zmian w UI.
 W ciemnym motywie kropka dziedziny jest rozjaśniana (`color-mix` z bielą),
 więc ciemne kolory (oliwkowy, granatowy) pozostają czytelne.
@@ -138,7 +159,7 @@ kropkach konstelacji; tekst etykiety pozostaje w tokenach tekstu.
 
 | Grupa | Kanały |
 |---|---|
-| Legislacja | Sejm `#C2283B`, RCL `#2563EB`, Dz.U. `#7C3AED`, Monitor Polski `#9A6A2F`, EUR-Lex `#1D4ED8` |
+| Legislacja | Sejm `#C2283B`, RCL `#2563EB`, Dz.U. `#5E4B8B`, Monitor Polski `#9A6A2F`, EUR-Lex `#1D4ED8` |
 | Parlament | Komisje `#EA580C`, Posiedzenia Sejmu `#BE185D` |
 | Media | Media `#0F766E` |
 | Social | X `#111827`, Facebook `#0866FF`, LinkedIn `#0A66C2`, Telegram `#0EA5E9`, YouTube `#E11D48`, Mastodon `#6364FF`, Bluesky `#1185FE` |
@@ -152,7 +173,8 @@ pozostają widoczne.
 Jasny jest domyślny. Ciemny: z `prefers-color-scheme` **lub** z
 przełącznika (Jasny / Ciemny / Systemowy) w menu użytkownika; wybór zapisany
 w `localStorage` (`omni-theme`), stosowany skryptem w `<head>` przed
-pierwszym malowaniem (bez mignięcia). Atrybut `data-theme` na `<html>`;
+pierwszym malowaniem (bez mignięcia). Niezależnie: kolorystyka Stonowany /
+Pełny kolor (`omni-palette`, `data-palette`) — ten sam skrypt. Atrybut `data-theme` na `<html>`;
 wariant Tailwind `dark:` jest z nim powiązany. `theme-color` ustawiony dla
 obu schematów.
 
@@ -173,10 +195,9 @@ obu schematów.
 ## 7. Ruch
 
 Powściągliwy i funkcjonalny: 120–200 ms, `cubic-bezier(.2,.8,.2,1)`.
-Przejścia kolorów i cieni na hover, wsunięcie arkusza „Więcej” (200 ms),
-pojawienie toastu. Jedyna animacja „dekoracyjna”: konstelacja kanałów —
-powolne pulsowanie węzłów i przepływ wzdłuż linii (cykl 6–9 s, niski
-kontrast). Wszystko wyłączone przy `prefers-reduced-motion: reduce`.
+Przejścia kolorów i cieni na hover, wsunięcie arkuszy (200 ms), pojawienie
+toastu. Bez animacji dekoracyjnych (konstelację usunięto w feedbacku #1).
+Wszystko wyłączone przy `prefers-reduced-motion: reduce`.
 
 ## 8. Ikonografia
 
@@ -213,7 +234,30 @@ Ikony dekoracyjne mają `aria-hidden`, ikony-przyciski — `aria-label`.
 - Cele dotykowe ≥ 44 px na telefonie, brak poziomego przewijania strony.
 - `lang="pl"`, daty i liczby formatowane `pl-PL`.
 
-## 11. Wytyczne dla nowych ekranów
+## 11. Globalny filtr branż
+
+Wybór branż (dziedzin) jest jeden dla całej aplikacji: kontrolka „Branże” w
+pasku bocznym (desktop) i w górnym pasku (telefon, arkusz), chipy na pulpicie,
+w monitoringu, alertach i komisjach. Zapis: Server Action
+`src/app/actions/domain-filter.ts` → ciasteczko `omni-branze` (1 rok) →
+odświeżenie widoku; stan optymistyczny w `DomainFilterProvider`.
+Serwer: `getDomainFilter(viewer, urlSlug)` (`src/lib/domain-filter.server.ts`)
+— parametr `?dziedzina=` ma pierwszeństwo (nota „Dziedzina z linku” z linkiem
+powrotu), slugi z ciasteczka są przecinane z dziedzinami użytkownika, a
+warunek (`domainFilterWhere`) zawsze łączony AND z zakresem widoczności —
+filtr nie poszerza zakresu klienta. Działa na: pulpit (pozycje, zdarzenia,
+karty, posiedzenia, akty), /monitoring, /alerty, /media, /szukaj (gdy w
+formularzu „Wg filtra branż”), /komisje (statyczne przypisanie komisji do
+branż: `src/lib/committee-domains.ts`).
+
+## 12. Znaczniki zdarzeń
+
+`ItemEvent.type` → `<EventTypeBadge />`: **Nowe** (zielony, CirclePlus),
+**Etap** (niebieski, Milestone), **Status** (bursztyn, RefreshCcw),
+**Historia** (szary, History; także wiersze bez typu). Etykieta zdarzenia w
+jednej przyciętej linii obok znacznika i daty.
+
+## 13. Wytyczne dla nowych ekranów
 
 Nowe strony (np. `/sejm`, `/ludzie`, `/szukaj`, `/social`) budujemy wyłącznie z prymitywów `src/components/ui`:
 

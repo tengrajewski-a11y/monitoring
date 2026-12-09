@@ -4,7 +4,8 @@ import { ArrowRight } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getDomainsOverview } from "@/lib/queries";
 import { pluralizePL } from "@/lib/labels";
-import { Card, DomainDot, EmptyState, PageHeader } from "@/components/ui";
+import type { CSSProperties } from "react";
+import { Card, DomainIcon, EmptyState, PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +28,15 @@ export default async function DziedzinyPage() {
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
           {domains.map((domain) => (
-            <Card key={domain.id} as="article" className="flex flex-col">
+            <Card
+              key={domain.id}
+              as="article"
+              className="dm-card flex flex-col"
+              style={{ "--d": domain.color } as CSSProperties}
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <DomainDot color={domain.color} className="h-3 w-3" />
+                  <DomainIcon icon={domain.icon} slug={domain.slug} color={domain.color} size="md" />
                   <h2 className="text-base font-semibold text-foreground">{domain.name}</h2>
                 </div>
                 <p className="shrink-0 text-right">

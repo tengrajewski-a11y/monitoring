@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight, Newspaper, Search, X } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getDomains } from "@/lib/queries";
+import { getDomainFilter } from "@/lib/domain-filter.server";
+import { DomainScopeNote } from "@/components/shell/DomainScopeNote";
 import {
   getMediaIngestionStatus,
   getMediaItems,
@@ -82,13 +83,20 @@ export default async function MediaPage({ searchParams }: { searchParams: Search
   const user = await requireUser();
   // Parametry z URL są niezaufane — niepoprawne wartości są pomijane.
   const filters = parseMediaSearchParams(await searchParams);
-  const [domains, platforms, phrases, result, status] = await Promise.all([
-    getDomains(user),
+  // Dziedzina z URL ma pierwszeństwo przed globalnym filtrem branż (ciasteczko).
+  const df = await getDomainFilter(user, filters.domainSlug);
+  const domains = df.domains;
+  const [platforms, phrases, result, status] = await Promise.all([
     getMediaPlatforms(user),
     getMediaPhraseOptions(user),
-    getMediaItems(user, filters),
+    getMediaItems(user, { ...filters, ...df.query }),
     getMediaIngestionStatus(user),
   ]);
+  const clearDomainHref = (() => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(filterParams(filters, { dziedzina: undefined }))) if (v) q.set(k, v);
+    return q.size ? `/media?${q}` : "/media";
+  })();
   const hasFilters = Boolean(filters.q || filters.platform || filters.domainSlug || filters.phrase || filters.from || filters.to);
 
   return (
@@ -113,6 +121,8 @@ export default async function MediaPage({ searchParams }: { searchParams: Search
         </nav>
       </div>
 
+      <DomainScopeNote urlDomain={df.urlDomain} clearUrlHref={clearDomainHref} />
+
       <form method="get" action="/media" role="search" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {filters.source && <input type="hidden" name="typ" value={filters.source} />}
         <label className="relative col-span-2 lg:col-span-4">
@@ -135,7 +145,9 @@ export default async function MediaPage({ searchParams }: { searchParams: Search
           ))}
         </Select>
         <Select name="dziedzina" defaultValue={filters.domainSlug ?? ""} aria-label="Dziedzina" wrapperClassName="w-full min-w-0">
-          <option value="">Wszystkie dziedziny</option>
+          <option value="">
+            {df.selected.length ? `Wg filtra branż (${df.selected.length})` : "Wszystkie dziedziny"}
+          </option>
           {domains.map((d) => (
             <option key={d.slug} value={d.slug}>
               {d.name}

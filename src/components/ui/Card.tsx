@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 
@@ -34,17 +34,19 @@ export function LinkCard({
   href,
   padding = "md",
   className,
+  style,
   children,
   ...rest
 }: {
   href: string;
   padding?: Padding;
   className?: string;
+  style?: CSSProperties;
   children: ReactNode;
   "aria-label"?: string;
 }) {
   return (
-    <Link href={href} className={clsx(cardClasses(padding, true, className), "group block")} {...rest}>
+    <Link href={href} className={clsx(cardClasses(padding, true, className), "group block")} style={style} {...rest}>
       {children}
     </Link>
   );

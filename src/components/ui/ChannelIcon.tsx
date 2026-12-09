@@ -65,7 +65,7 @@ function Glyph({ channel, size }: { channel: ChannelId; size: number }) {
           fontSize="13"
           fontWeight="700"
           fontFamily="Inter, Helvetica, Arial, sans-serif"
-          fill="var(--surface)"
+          fill="var(--ch-cut, var(--surface))"
         >
           in
         </text>

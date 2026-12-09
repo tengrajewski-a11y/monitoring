@@ -8,11 +8,15 @@
  */
 import "server-only";
 import { prisma } from "./db";
-import { getRecentEvents, itemScopeWhere, resolveAccessScope, type Viewer } from "./queries";
+import { domainFilterWhere, getRecentEvents, itemScopeWhere, resolveAccessScope, type Viewer } from "./queries";
+import { committeeCodesForDomains } from "./committee-domains";
+import { KEY_ACT_EVENT_TYPES, KEY_ACT_KINDS, KEY_ACTS_WINDOW_DAYS, pickKeyActs } from "./key-acts";
 import { CHANNEL_ORDER, channelForSource, type ChannelId } from "./channels";
 import type { Prisma } from "../generated/prisma/client";
 
 const DAY = 86_400_000;
+/** Horyzont „Nadchodzących posiedzeń komisji”. */
+export const UPCOMING_DAYS = 14;
 const TREND_DAYS = 14;
 
 function startOfDay(d: Date) {
@@ -50,6 +54,8 @@ export type TimelineEntry = {
   id: string;
   channel: ChannelId | string;
   kind: "zmiana" | "posiedzenie";
+  /** Typ zdarzenia (`ItemEvent.type`) — znaczek Nowe / Etap / Status / Historia. */
+  eventType: string | null;
   label: string;
   title: string;
   href: string;
@@ -57,9 +63,21 @@ export type TimelineEntry = {
   domains: { id: string; name: string; color: string; slug: string }[];
 };
 
-export async function getOverview(viewer: Viewer) {
+/**
+ * `domainSlugs` — globalny filtr branż (już przecięty z dziedzinami użytkownika).
+ * Zawęża pozycje, zdarzenia, karty dziedzin i posiedzenia (komisje właściwe
+ * dla branż, `committee-domains.ts`). Nigdy nie poszerza zakresu widoczności.
+ */
+export async function getOverview(viewer: Viewer, domainSlugs: string[] = []) {
   const scope = await resolveAccessScope(viewer);
-  const itemWhere = itemScopeWhere(scope);
+  const domainWhere = domainFilterWhere({ domainSlugs });
+  const itemWhere: Prisma.MonitoringItemWhereInput = domainWhere
+    ? { AND: [itemScopeWhere(scope), domainWhere] }
+    : itemScopeWhere(scope);
+  const committeeCodes = committeeCodesForDomains(domainSlugs);
+  const committeeWhere: Prisma.CommitteeWhereInput = domainSlugs.length
+    ? { active: true, code: { in: committeeCodes } }
+    : { active: true };
   const now = new Date();
   const today = startOfDay(now);
   const trendStart = new Date(today.getTime() - (TREND_DAYS - 1) * DAY);
@@ -96,27 +114,35 @@ export async function getOverview(viewer: Viewer) {
       select: { createdAt: true },
       take: 20_000,
     }),
-    prisma.committeeSitting.count({ where: { committee: { active: true } } }),
-    prisma.committee.count({ where: { active: true } }),
+    prisma.committeeSitting.count({ where: { committee: committeeWhere } }),
+    prisma.committee.count({ where: committeeWhere }),
     prisma.committeeSitting.findMany({
-      where: { committee: { active: true }, date: { gte: new Date(weekStart.getTime() - 7 * 7 * DAY), lt: weekEnd } },
+      where: { committee: committeeWhere, date: { gte: new Date(weekStart.getTime() - 7 * 7 * DAY), lt: weekEnd } },
       select: { date: true },
     }),
     prisma.committeeSitting.findMany({
-      where: { committee: { active: true }, date: { gte: today } },
-      orderBy: { date: "asc" },
-      take: 5,
-      omit: { transcript: true },
-      include: { committee: { select: { name: true, code: true } } },
+      where: { committee: committeeWhere, date: { gte: today } },
+      orderBy: [{ date: "asc" }, { number: "asc" }],
+      take: 40,
+      select: {
+        id: true,
+        number: true,
+        date: true,
+        startTime: true,
+        room: true,
+        agenda: true,
+        closed: true,
+        committee: { select: { name: true, code: true } },
+      },
     }),
     prisma.committeeSitting.findMany({
-      where: { committee: { active: true }, date: { lt: today } },
+      where: { committee: committeeWhere, date: { lt: today } },
       orderBy: { date: "desc" },
-      take: 4,
+      take: 8,
       omit: { transcript: true },
       include: { committee: { select: { name: true, code: true } } },
     }),
-    getRecentEvents(viewer, {}, 10),
+    getRecentEvents(viewer, { domainSlugs }, 10),
     prisma.domain.findMany({
       where: { active: true, ...(scope.all ? {} : { id: { in: scope.domainIds } }) },
       orderBy: { order: "asc" },
@@ -141,6 +167,82 @@ export async function getOverview(viewer: Viewer) {
       select: { source: true, startedAt: true, status: true },
     }),
   ]);
+
+  // ── Kluczowe akty prawne: ruch w procesie w ostatnich tygodniach (key-acts.ts) ──
+  const keyItemWhere: Prisma.MonitoringItemWhereInput = {
+    AND: [itemWhere, { kind: { in: [...KEY_ACT_KINDS] } }, { domains: { some: {} } }],
+  };
+  const keyItemSelect = {
+    id: true,
+    title: true,
+    kind: true,
+    status: true,
+    source: true,
+    stage: true,
+    domains: {
+      where: scope.all ? undefined : { domainId: { in: scope.domainIds } },
+      select: { domain: { select: { id: true, slug: true, name: true, color: true } } },
+    },
+  } satisfies Prisma.MonitoringItemSelect;
+  const [keyEvents, keyInProgress] = await Promise.all([
+    prisma.itemEvent.findMany({
+      where: {
+        date: { gte: new Date(now.getTime() - KEY_ACTS_WINDOW_DAYS * DAY), lte: now },
+        OR: [{ type: { in: [...KEY_ACT_EVENT_TYPES] } }, { type: null }],
+        item: keyItemWhere,
+      },
+      orderBy: { date: "desc" },
+      take: 400,
+      select: { label: true, date: true, type: true, item: { select: keyItemSelect } },
+    }),
+    prisma.monitoringItem.findMany({
+      where: { AND: [keyItemWhere, { kind: "PROJEKT", status: { in: ["NOWY", "W_TOKU"] } }] },
+      orderBy: [{ documentDate: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }],
+      take: 8,
+      select: { ...keyItemSelect, documentDate: true, updatedAt: true },
+    }),
+  ]);
+  const keyActs = pickKeyActs(
+    [
+      ...keyEvents.map((e) => ({
+        itemId: e.item.id,
+        kind: e.item.kind,
+        title: e.item.title,
+        date: e.date as Date,
+        label: e.label,
+        type: e.type,
+        item: e.item,
+      })),
+      // Uzupełnienie: projekty w toku (starsza data — trafią na koniec listy).
+      ...keyInProgress.map((it) => ({
+        itemId: it.id,
+        kind: it.kind,
+        title: it.title,
+        date: new Date(Math.min(it.documentDate?.getTime() ?? 0, now.getTime() - KEY_ACTS_WINDOW_DAYS * DAY)),
+        label: it.stage ?? "W toku",
+        type: "stage" as string | null,
+        item: it,
+      })),
+    ],
+    { limit: 8, maxRegulations: 2 },
+  ).map((c) => ({
+    id: c.itemId,
+    title: c.title,
+    kind: c.item.kind,
+    status: c.item.status,
+    source: c.item.source,
+    label: c.label,
+    // Historia ze źródła (null/source) to w tym miejscu etap procesu.
+    eventType: c.type === "status" ? "status" : "stage",
+    date: c.date,
+    recent: c.date.getTime() > now.getTime() - KEY_ACTS_WINDOW_DAYS * DAY,
+    domains: c.item.domains.map((d) => d.domain),
+  }));
+
+  // ── Nadchodzące posiedzenia komisji: 14 dni; gdy mało — kolejne terminy ──
+  const horizon = today.getTime() + UPCOMING_DAYS * DAY;
+  const inHorizon = upcoming.filter((s) => s.date && s.date.getTime() < horizon);
+  const upcomingSittings = (inHorizon.length >= 6 ? inHorizon : upcoming).slice(0, 16);
 
   // ── Kanały (konstelacja) ──
   const counts = new Map<ChannelId, number>();
@@ -220,6 +322,7 @@ export async function getOverview(viewer: Viewer) {
       id: `e-${e.id}`,
       channel: e.item.source,
       kind: "zmiana" as const,
+      eventType: e.type,
       label: e.label,
       title: e.item.title,
       href: `/monitoring/${e.item.id}`,
@@ -232,11 +335,13 @@ export async function getOverview(viewer: Viewer) {
       })),
     })),
     ...recentSittings
+      .slice(0, 4)
       .filter((s) => s.date)
       .map((s) => ({
         id: `s-${s.id}`,
         channel: "KOMISJE" as ChannelId,
         kind: "posiedzenie" as const,
+        eventType: null,
         label: `Posiedzenie nr ${s.number}`,
         title: s.committee.name,
         href: `/komisje/${s.committee.code}`,
@@ -248,11 +353,15 @@ export async function getOverview(viewer: Viewer) {
     .slice(0, 10);
 
   const newByDomain = new Map(domainNew.map((d) => [d.domainId, d._count._all]));
-  const domainCards = domains.map((d) => ({
+  const domainTotals = Object.fromEntries(domains.map((d) => [d.slug, d._count.items]));
+  const domainCards = domains
+    .filter((d) => domainSlugs.length === 0 || domainSlugs.includes(d.slug))
+    .map((d) => ({
     id: d.id,
     slug: d.slug,
     name: d.name,
     color: d.color,
+    icon: d.icon,
     description: d.description,
     total: d._count.items,
     newWeek: newByDomain.get(d.id) ?? 0,
@@ -266,9 +375,13 @@ export async function getOverview(viewer: Viewer) {
     committeesCount,
     kpis,
     timeline,
-    upcoming,
+    upcoming: upcomingSittings,
+    upcomingInHorizon: inHorizon.length,
     recentSittings,
+    keyActs,
     domains: domainCards,
+    domainTotals,
+    filtered: domainSlugs.length > 0,
     lastSync: lastLogs[0]?.startedAt ?? null,
   };
 }

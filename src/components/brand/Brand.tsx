@@ -19,7 +19,7 @@ export function BrandMark({ size = 28, className, title }: { size?: number; clas
       aria-label={title}
     >
       <path d={SYMBOL_RING} fill="none" stroke="var(--foreground)" strokeWidth="6.5" strokeLinecap="round" />
-      <circle cx="32" cy="32" r="8" fill="var(--accent)" />
+      <circle cx="32" cy="32" r="8" fill="var(--brass)" />
     </svg>
   );
 }
@@ -65,7 +65,7 @@ export function Wordmark({
 export function Tagline({ className, emphasize = true }: { className?: string; emphasize?: boolean }) {
   return (
     <span lang="en" className={clsx("font-medium tracking-[0.01em] text-muted", className)}>
-      All Channels. <span className={emphasize ? "text-accent-text" : undefined}>One Intelligence.</span>
+      All Channels. <span className={emphasize ? "text-brass-text" : undefined}>One Intelligence.</span>
     </span>
   );
 }

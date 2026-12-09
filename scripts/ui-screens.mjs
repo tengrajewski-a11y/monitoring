@@ -11,8 +11,10 @@
  *   NODE_PATH=/opt/node22/lib/node_modules node scripts/ui-screens.mjs
  *
  * Zmienne: BASE_URL (domyślnie http://localhost:3106), WIDTHS (np. "390,768,1440"),
- * SCHEMES ("light,dark"), ONLY (fragment nazwy strony), ADMIN_EMAIL/ADMIN_PASSWORD
- * (domyślnie z .env). Wynik: screenshots/*.png + screenshots/report.json.
+ * SCHEMES ("light,dark"), PALETTES ("calm,full" — „Pełny kolor” tylko dla stron
+ * z listy FULL_PAGES), ONLY (fragment nazwy strony), ADMIN_EMAIL/ADMIN_PASSWORD
+ * (domyślnie z .env). Strony z `branze` ustawiają ciasteczko globalnego filtra
+ * branż. Wynik: screenshots/*.png (+ sufiks -full) + screenshots/report.json.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -45,6 +47,10 @@ const PASSWORD = env.ADMIN_PASSWORD;
 const WIDTHS = (env.WIDTHS || "390,1440").split(",").map(Number);
 const SCHEMES = (env.SCHEMES || "light,dark").split(",");
 const ONLY = env.ONLY || "";
+const PALETTES = (env.PALETTES || "calm,full").split(",");
+/** Kluczowe strony fotografowane także w wariancie „Pełny kolor”. */
+const FULL_PAGES = new Set(["przeglad", "przeglad-branze", "monitoring", "pozycja", "alerty", "komisje-branze", "media", "szukaj", "login"]);
+const FILTER = "energetyka-i-klimat,technologie";
 
 if (!PASSWORD) {
   console.error("Brak ADMIN_PASSWORD (w .env lub zmiennej środowiskowej).");
@@ -92,12 +98,15 @@ await authed.close();
 
 const PAGES = [
   ["przeglad", "/"],
+  ["przeglad-branze", "/", { branze: FILTER }],
   ["monitoring", "/monitoring"],
+  ["monitoring-branze", "/monitoring", { branze: FILTER }],
   ["monitoring-filtr", "/monitoring?dziedzina=energetyka-i-klimat"],
   ...(item ? [["pozycja", item]] : []),
   ["dziedziny", "/dziedziny"],
   ["media", "/media"],
   ["komisje", "/komisje"],
+  ["komisje-branze", "/komisje", { branze: FILTER }],
   ...(committee ? [["komisja", committee]] : []),
   ["alerty", "/alerty"],
   ["admin-uzytkownicy", "/panel-admina/uzytkownicy"],
@@ -119,6 +128,7 @@ const PAGES = [
   ["login", "/login", { anonymous: true }],
 ].filter(([name]) => !ONLY || name.includes(ONLY));
 
+for (const palette of PALETTES) {
 for (const scheme of SCHEMES) {
   for (const width of WIDTHS) {
     const height = width < 600 ? 844 : width < 1100 ? 1024 : 900;
@@ -131,9 +141,22 @@ for (const scheme of SCHEMES) {
       storageState: state,
     });
     const anon = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, isMobile: width < 600 });
+    for (const c of [context, anon]) {
+      await c.addInitScript((p) => {
+        try {
+          if (p === "full") localStorage.setItem("omni-palette", "full");
+          else localStorage.removeItem("omni-palette");
+        } catch {
+          /* brak localStorage */
+        }
+      }, palette);
+    }
 
     for (const [name, url, opts = {}] of PAGES) {
+      if (palette === "full" && !FULL_PAGES.has(name)) continue;
       const ctx = opts.anonymous ? anon : context;
+      await ctx.clearCookies({ name: "omni-branze" });
+      if (opts.branze) await ctx.addCookies([{ name: "omni-branze", value: opts.branze, url: BASE }]);
       const page = await ctx.newPage();
       const errors = [];
       page.on("console", (m) => {
@@ -153,7 +176,7 @@ for (const scheme of SCHEMES) {
       }
       // Porównanie z zadaną szerokością (na mobile Chromium poszerza viewport układu, gdy coś wystaje).
       const overflow = await page.evaluate((w) => document.documentElement.scrollWidth - w, width);
-      const file = path.join(outDir, `${name}-${width}-${scheme}.png`);
+      const file = path.join(outDir, `${name}-${width}-${scheme}${palette === "full" ? "-full" : ""}.png`);
       await page.screenshot({ path: file, fullPage: true });
 
       let focus = null;
@@ -183,6 +206,7 @@ for (const scheme of SCHEMES) {
         url,
         width,
         scheme,
+        palette,
         status: res?.status() ?? null,
         horizontalOverflowPx: overflow,
         consoleErrors: errors,
@@ -195,13 +219,16 @@ for (const scheme of SCHEMES) {
         overflow > 0 ? `poziomy scroll +${overflow}px` : null,
         errors.length ? `${errors.length} błąd(y) konsoli` : null,
       ].filter(Boolean);
-      console.log(`${flags.length ? "✗" : "✓"} ${name.padEnd(20)} ${String(width).padStart(4)} ${scheme.padEnd(5)} ${flags.join(", ")}`);
+      console.log(
+        `${flags.length ? "✗" : "✓"} ${name.padEnd(20)} ${String(width).padStart(4)} ${scheme.padEnd(5)} ${palette.padEnd(4)} ${flags.join(", ")}`,
+      );
       for (const e of errors) console.log(`    · ${e}`);
       await page.close();
     }
     await context.close();
     await anon.close();
   }
+}
 }
 
 await browser.close();

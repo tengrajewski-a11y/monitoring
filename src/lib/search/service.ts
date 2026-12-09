@@ -12,7 +12,14 @@ export type SearchServiceResult =
   | { type: "search"; result: SearchResult }
   | { type: "similar"; result: MoreLikeThisResult };
 
-export async function runSearch(viewer: Viewer, params: SearchPageParams): Promise<SearchServiceResult> {
+/**
+ * `domainSlugs` — globalny filtr branż (ciasteczko), stosowany tylko gdy w URL
+ * nie wskazano dziedziny (`params.domainSlug` ma pierwszeństwo).
+ */
+export async function runSearch(
+  viewer: Viewer,
+  params: SearchPageParams & { domainSlugs?: string[] },
+): Promise<SearchServiceResult> {
   const scope = await resolveAccessScope(viewer);
   const filters: SearchFilters = {
     docTypes: params.docTypes.length ? params.docTypes : undefined,
@@ -24,6 +31,9 @@ export async function runSearch(viewer: Viewer, params: SearchPageParams): Promi
     const domain = await prisma.domain.findFirst({ where: { slug: params.domainSlug }, select: { id: true } });
     // Nieznana dziedzina → filtr, który niczego nie dopasuje (zamiast ignorowania).
     filters.domainIds = [domain?.id ?? "__brak__"];
+  } else if (params.domainSlugs?.length) {
+    const domains = await prisma.domain.findMany({ where: { slug: { in: params.domainSlugs } }, select: { id: true } });
+    filters.domainIds = domains.length ? domains.map((d) => d.id) : ["__brak__"];
   }
 
   if (params.similar) {

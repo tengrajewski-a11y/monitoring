@@ -9,10 +9,10 @@ import opentype from "opentype.js";
 const out = process.argv[2];
 fs.mkdirSync(out, { recursive: true });
 
-const INK = "#0E1120";
-const INK_DARK = "#E9EBF3";
-const ACCENT = "#4F46E5";
-const ACCENT_DARK = "#8B87FF";
+const INK = "#121826";
+const INK_DARK = "#E8EAEE";
+const ACCENT = "#B7862E";
+const ACCENT_DARK = "#D9A54A";
 
 // --- Symbol: pierścień z 5 segmentów (kanały) wokół jednego rdzenia (inteligencja) ---
 // viewBox 64×64, środek (32,32). Segmenty jako łuki z zaokrąglonymi końcami.
@@ -56,8 +56,8 @@ const { d, stroke, core } = symbolParts();
 const appIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6A62F7"/>
-      <stop offset="1" stop-color="#3A31C2"/>
+      <stop offset="0" stop-color="#2A4F86"/>
+      <stop offset="1" stop-color="#14233F"/>
     </linearGradient>
     <radialGradient id="h" cx="0.28" cy="0.18" r="0.9">
       <stop offset="0" stop-color="#ffffff" stop-opacity="0.20"/>
