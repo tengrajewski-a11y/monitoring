@@ -8,7 +8,7 @@ import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import { prisma as defaultDb } from "../db";
 import { getEmbeddingProvider, toVectorLiteral, type EmbeddingProvider } from "./embeddings";
 import { highlightSegments, makeSnippet } from "./highlight";
-import { hasPositiveTerms, highlightStems, parseQuery, toTsQuery, type ParsedQuery } from "./query";
+import { hasPositiveTerms, highlightStems, parseQuery, phrasesTsQuery, toTsQuery, type ParsedQuery } from "./query";
 import { reciprocalRankFusion } from "./rrf";
 import { ensureSearchSchema } from "./schema-sql";
 import { chunkVisible, scopeSql, type AccessScope } from "./scope";
@@ -22,6 +22,12 @@ export type SearchFilters = {
   kinds?: string[];
   from?: Date;
   to?: Date;
+  /**
+   * Zawężenie „do klienta” (karta klienta): dokument musi dotyczyć którejś z dziedzin,
+   * być udostępniony któremuś z klientów ALBO zawierać którąś z fraz (OR w obrębie,
+   * AND z pozostałymi filtrami). Nie poszerza zakresu widoczności.
+   */
+  related?: { domainIds?: string[]; clientIds?: string[]; phrases?: string[] };
 };
 
 export type SearchHit = {
@@ -73,6 +79,8 @@ export type SearchOptions = {
   provider?: EmbeddingProvider | null;
   /** Próg odległości kosinusowej dla gałęzi wektorowej (domyślnie wg dostawcy lub SEARCH_VECTOR_MAX_DISTANCE). */
   maxDistance?: number;
+  /** Frazy podbijające ranking (np. marka klienta) — dokumenty z frazą dostają dodatkową listę w RRF. */
+  boostPhrases?: string[];
 };
 
 /** Ilu kandydatów pobiera każda gałąź przed fuzją. */
@@ -99,6 +107,7 @@ export type ChunkRow = {
   date: Date | null;
   domainIds: string[];
   visibility: string;
+  clientIds: string[] | null;
   meta: Record<string, unknown> | null;
 };
 
@@ -111,6 +120,14 @@ export function filtersSql(f: SearchFilters = {}): Prisma.Sql {
   if (f.domainIds?.length) parts.push(Prisma.sql`c."domainIds" && ${f.domainIds}::text[]`);
   if (f.from) parts.push(Prisma.sql`c.date >= ${f.from}`);
   if (f.to) parts.push(Prisma.sql`c.date <= ${f.to}`);
+  if (f.related) {
+    const any: Prisma.Sql[] = [];
+    if (f.related.domainIds?.length) any.push(Prisma.sql`c."domainIds" && ${f.related.domainIds}::text[]`);
+    if (f.related.clientIds?.length) any.push(Prisma.sql`c."clientIds" && ${f.related.clientIds}::text[]`);
+    const tsq = phrasesTsQuery(f.related.phrases ?? []);
+    if (tsq) any.push(Prisma.sql`c.tsv @@ to_tsquery('simple', ${tsq})`);
+    parts.push(any.length ? Prisma.sql`(${Prisma.join(any, " OR ")})` : Prisma.sql`FALSE`);
+  }
   return parts.length ? Prisma.join(parts, " AND ") : Prisma.sql`TRUE`;
 }
 
@@ -159,7 +176,8 @@ async function vectorCandidates(
 async function loadChunks(db: PrismaClient, ids: string[]): Promise<Map<string, ChunkRow>> {
   if (ids.length === 0) return new Map();
   const rows = await db.$queryRaw<ChunkRow[]>`
-    SELECT id, kind, "refId", "chunkIndex", "docType", source, title, text, url, date, "domainIds", visibility, meta
+    SELECT id, kind, "refId", "chunkIndex", "docType", source, title, text, url, date, "domainIds", visibility,
+           "clientIds", meta
       FROM "SearchChunk" WHERE id = ANY(${ids}::text[])`;
   return new Map(rows.map((r) => [r.id, r]));
 }
@@ -221,7 +239,8 @@ function countTypes(hits: { docType: string }[]): Record<string, number> {
 
 async function browse(db: PrismaClient, where: Prisma.Sql, limit: number, started: number): Promise<SearchResult> {
   const rows = await db.$queryRaw<ChunkRow[]>`
-    SELECT id, kind, "refId", "chunkIndex", "docType", source, title, text, url, date, "domainIds", visibility, meta
+    SELECT id, kind, "refId", "chunkIndex", "docType", source, title, text, url, date, "domainIds", visibility,
+           "clientIds", meta
       FROM "SearchChunk" c
      WHERE c."chunkIndex" = 0 AND ${where}
      ORDER BY c.date DESC NULLS LAST, c.id
@@ -280,7 +299,10 @@ export async function hybridSearch(options: SearchOptions): Promise<SearchResult
     }
   }
 
-  const fused = reciprocalRankFusion([fts.and, fts.or, vectorIds], { weights: FUSION_WEIGHTS });
+  const boostIds = await boostCandidates(db, options.boostPhrases, [...fts.and, ...fts.or, ...vectorIds]);
+  const fused = reciprocalRankFusion([fts.and, fts.or, vectorIds, boostIds], {
+    weights: [...FUSION_WEIGHTS, BOOST_WEIGHT],
+  });
   const rows = await loadChunks(
     db,
     fused.map((f) => f.id),
@@ -308,6 +330,20 @@ export async function hybridSearch(options: SearchOptions): Promise<SearchResult
     tookMs: Date.now() - started,
     vectorError,
   };
+}
+
+/** Waga listy „frazy klienta” w RRF — podbija, ale nie wprowadza dokumentów spoza kandydatów. */
+export const BOOST_WEIGHT = 0.5;
+
+/** Kandydaci (w kolejności wejściowej), którzy zawierają którąś z fraz podbijających. */
+async function boostCandidates(db: PrismaClient, phrases: string[] | undefined, candidates: string[]): Promise<string[]> {
+  const tsq = phrasesTsQuery(phrases ?? []);
+  if (!tsq || candidates.length === 0) return [];
+  const unique = [...new Set(candidates)];
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT c.id FROM "SearchChunk" c WHERE c.id = ANY(${unique}::text[]) AND c.tsv @@ to_tsquery('simple', ${tsq})`;
+  const hit = new Set(rows.map((r) => r.id));
+  return unique.filter((id) => hit.has(id));
 }
 
 async function runFts(db: PrismaClient, parsed: ParsedQuery, where: Prisma.Sql) {
@@ -372,8 +408,8 @@ export async function moreLikeThis(options: {
   await ensureSearchSchema(db, provider?.dims);
 
   const sourceRows = await db.$queryRaw<(ChunkRow & { embeddingModel: string | null })[]>`
-    SELECT id, kind, "refId", "chunkIndex", "docType", source, title, text, url, date, "domainIds", visibility, meta,
-           "embeddingModel"
+    SELECT id, kind, "refId", "chunkIndex", "docType", source, title, text, url, date, "domainIds", visibility,
+           "clientIds", meta, "embeddingModel"
       FROM "SearchChunk" WHERE kind = ${options.kind} AND "refId" = ${options.refId} ORDER BY "chunkIndex"`;
   // Dokument spoza zakresu traktujemy jak nieistniejący (bez ujawniania, że jest w indeksie).
   if (sourceRows.length === 0 || !chunkVisible(sourceRows[0], options.scope)) {

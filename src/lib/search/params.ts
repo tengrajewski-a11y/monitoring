@@ -14,6 +14,7 @@ export const SEARCH_SOURCES = [
   { value: "KOMISJE", label: "Komisje sejmowe" },
   { value: "MEDIA", label: "Media" },
   { value: "SOCIAL", label: "Social media" },
+  { value: "DZIENNIK", label: "Dziennik agencji" },
 ] as const;
 
 export type SearchPageParams = {

@@ -25,10 +25,20 @@
  * ──────────────────────────────────────────────────────────────────────────────
  */
 import { itemsAdapter } from "./items";
+import { journalAdapter, processesAdapter, stakeholdersAdapter } from "./journal";
 import { sittingsAdapter, transcriptsAdapter } from "./sittings";
 import { statementsAdapter } from "./statements";
 import type { SearchAdapter } from "./types";
 
 export type { SearchAdapter } from "./types";
 
-export const SEARCH_ADAPTERS: SearchAdapter[] = [itemsAdapter, sittingsAdapter, transcriptsAdapter, statementsAdapter];
+export const SEARCH_ADAPTERS: SearchAdapter[] = [
+  itemsAdapter,
+  sittingsAdapter,
+  transcriptsAdapter,
+  statementsAdapter,
+  // Dziennik agencji (ekspert N) — wpisy, interesariusze spoza Sejmu, procesy śledzone ręcznie.
+  journalAdapter,
+  stakeholdersAdapter,
+  processesAdapter,
+];

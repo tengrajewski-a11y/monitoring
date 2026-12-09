@@ -10,6 +10,10 @@
  */
 import {
   Bell,
+  BriefcaseBusiness,
+  Milestone,
+  Network,
+  NotebookPen,
   FileStack,
   LayoutDashboard,
   Landmark,
@@ -72,6 +76,15 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    id: "agencja",
+    label: "Agencja",
+    items: [
+      { href: "/dziennik", label: "Dziennik", icon: NotebookPen, keywords: "dziennik notatki spotkania zdjęcia wydarzenia protesty wpisy" },
+      { href: "/procesy", label: "Procesy", icon: Milestone, keywords: "procesy śledzone kamienie milowe oś czasu ai act usa" },
+      { href: "/klienci", label: "Klienci", icon: BriefcaseBusiness, keywords: "klienci karta klienta marka wzmianki brand" },
+    ],
+  },
+  {
     id: "inteligencja",
     label: "Inteligencja",
     items: [
@@ -81,7 +94,15 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "ludzie",
     label: "Ludzie",
-    items: [{ href: "/ludzie", label: "Interesariusze", icon: UserRound, keywords: "posłowie interesariusze osoby ludzie" }],
+    items: [
+      { href: "/ludzie", label: "Interesariusze", icon: UserRound, keywords: "posłowie interesariusze osoby ludzie" },
+      {
+        href: "/ludzie/ekosystem",
+        label: "Ekosystem",
+        icon: Network,
+        keywords: "interesariusze spoza sejmu partie organizacje firmy ruchy protest ministerstwa eksperci",
+      },
+    ],
   },
   {
     id: "admin",
@@ -112,8 +133,16 @@ export function navForRole(role: UserRole | null | undefined): NavGroup[] {
   })).filter((g) => g.items.length > 0);
 }
 
-export function isActivePath(pathname: string, href: string): boolean {
+function matchesPath(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+const ALL_HREFS = NAV_GROUPS.flatMap((g) => g.items.map((it) => it.href));
+
+/** Aktywny wpis nawigacji; przy zagnieżdżonych wpisach (/ludzie i /ludzie/ekosystem) wygrywa dokładniejszy. */
+export function isActivePath(pathname: string, href: string): boolean {
+  if (!matchesPath(pathname, href)) return false;
+  return !ALL_HREFS.some((other) => other.length > href.length && other.startsWith(`${href}/`) && matchesPath(pathname, other));
 }
 
 /** Dokąd prowadzi globalne wyszukiwanie (⌘K): /szukaj, a do czasu jego powstania — monitoring. */

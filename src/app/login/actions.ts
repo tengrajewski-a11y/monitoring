@@ -54,7 +54,7 @@ export async function login(_prevState: LoginState, formData: FormData): Promise
       passwordHash: true,
       sessionVersion: true,
       clientId: true,
-      client: { select: { active: true } },
+      client: { select: { active: true, slug: true } },
     },
   });
 
@@ -97,6 +97,8 @@ export async function login(_prevState: LoginState, formData: FormData): Promise
     path: "/",
   });
 
+  // Klient bez wskazanej strony docelowej ląduje na swojej karcie klienta.
+  if (user.role === "CLIENT" && next === "/" && user.client?.slug) redirect(`/klienci/${user.client.slug}`);
   redirect(next);
 }
 

@@ -72,6 +72,11 @@ export default async function PeoplePage({
         eyebrow="Ludzie"
         title="Posłowie, kluby i komisje"
         description="Oficjalne dane kontaktowe z API Sejmu: e-maile posłów, adresy klubów, telefony sekretariatów komisji i ich składy."
+        actions={
+          <Link href="/ludzie/ekosystem" className={buttonClasses({ variant: "secondary" })}>
+            Ekosystem spoza Sejmu
+          </Link>
+        }
       />
 
       {noPeople ? (
