@@ -40,16 +40,20 @@ export function ActionForm({
   encType?: "multipart/form-data";
 }) {
   const [state, dispatch, pending] = useActionState(action, INITIAL);
-  const [formKey, setFormKey] = useState(0);
-  const handled = useRef<number | undefined>(undefined);
+  const [formKey, setFormKey] = useState<number>(0);
+  const navigated = useRef<number | undefined>(undefined);
   const router = useRouter();
 
+  // Nowy sukces → nowy klucz formularza (wyczyszczenie pól); ustawiane w trakcie renderu, bez efektu.
+  if (resetOnSuccess && !navigate && state.ok && state.nonce !== undefined && state.nonce !== formKey) {
+    setFormKey(state.nonce);
+  }
+
   useEffect(() => {
-    if (!state.ok || state.nonce === undefined || handled.current === state.nonce) return;
-    handled.current = state.nonce;
-    if (navigate && state.href) router.push(state.href);
-    else if (resetOnSuccess) setFormKey((k) => k + 1);
-  }, [state, navigate, resetOnSuccess, router]);
+    if (!navigate || !state.ok || !state.href || state.nonce === undefined || navigated.current === state.nonce) return;
+    navigated.current = state.nonce;
+    router.push(state.href);
+  }, [state, navigate, router]);
 
   return (
     <form
