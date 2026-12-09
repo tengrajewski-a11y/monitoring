@@ -4,12 +4,14 @@ import type { Metadata } from "next";
 import { ArrowRight, Bell, CalendarDays, CirclePlus, FileStack, Newspaper } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { isStaffRole } from "@/lib/roles";
-import { getOverview, type TimelineEntry } from "@/lib/overview";
+import { UPCOMING_DAYS, getOverview, type TimelineEntry } from "@/lib/overview";
 import { pluralizePL } from "@/lib/labels";
 import { CHANNELS, channelForSource, type ChannelId } from "@/lib/channels";
 import { htmlToText } from "@/lib/text";
 import { RefreshButton } from "@/components/RefreshButton";
 import { Coverage } from "@/components/dashboard/Coverage";
+import { KeyActs } from "@/components/dashboard/KeyActs";
+import { UpcomingSittings } from "@/components/dashboard/UpcomingSittings";
 import { DomainFilterChips } from "@/components/shell/DomainFilter";
 import { getDomainFilter } from "@/lib/domain-filter.server";
 import {
@@ -99,6 +101,32 @@ export default async function DashboardPage() {
         <DomainFilterChips counts={o.domainTotals} label="Filtr branż" />
       </section>
 
+      {/* ── Najważniejsze: nadchodzące posiedzenia komisji + kluczowe akty prawne ── */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-6">
+        <Section
+          id="nadchodzace"
+          title="Nadchodzące posiedzenia komisji"
+          description={`Najbliższe ${UPCOMING_DAYS} dni${o.filtered ? " · komisje właściwe dla wybranych branż" : ""}`}
+          action={<SectionLink href="/komisje">Wszystkie komisje</SectionLink>}
+        >
+          <UpcomingSittings
+            sittings={o.upcoming}
+            inHorizon={o.upcomingInHorizon}
+            horizonDays={UPCOMING_DAYS}
+            domains={df.domains}
+            filtered={o.filtered}
+          />
+        </Section>
+        <Section
+          id="akty"
+          title="Kluczowe akty prawne"
+          description={`Ustawy, projekty i rozporządzenia z ruchem w procesie${o.filtered ? " · wybrane branże" : ""}`}
+          action={<SectionLink href="/monitoring?status=W_TOKU">Projekty w toku</SectionLink>}
+        >
+          <KeyActs acts={o.keyActs} filtered={o.filtered} />
+        </Section>
+      </div>
+
       {/* ── Zasięg źródeł (zamiast konstelacji) ── */}
       <Coverage channels={o.channels} filtered={o.filtered} />
 
@@ -167,10 +195,10 @@ export default async function DashboardPage() {
         <div className="flex flex-col gap-8">
           <Section
             id="posiedzenia"
-            title={o.upcoming.length ? "Najbliższe posiedzenia" : "Ostatnie posiedzenia"}
+            title="Ostatnie posiedzenia"
             action={<SectionLink href="/komisje">Komisje</SectionLink>}
           >
-            <Sittings sittings={o.upcoming.length ? o.upcoming : o.recentSittings} upcoming={o.upcoming.length > 0} />
+            <Sittings sittings={o.recentSittings.slice(0, 6)} upcoming={false} />
           </Section>
         </div>
       </div>

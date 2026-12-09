@@ -10,10 +10,13 @@ import "server-only";
 import { prisma } from "./db";
 import { domainFilterWhere, getRecentEvents, itemScopeWhere, resolveAccessScope, type Viewer } from "./queries";
 import { committeeCodesForDomains } from "./committee-domains";
+import { KEY_ACT_EVENT_TYPES, KEY_ACT_KINDS, KEY_ACTS_WINDOW_DAYS, pickKeyActs } from "./key-acts";
 import { CHANNEL_ORDER, channelForSource, type ChannelId } from "./channels";
 import type { Prisma } from "../generated/prisma/client";
 
 const DAY = 86_400_000;
+/** Horyzont „Nadchodzących posiedzeń komisji”. */
+export const UPCOMING_DAYS = 14;
 const TREND_DAYS = 14;
 
 function startOfDay(d: Date) {
@@ -119,15 +122,23 @@ export async function getOverview(viewer: Viewer, domainSlugs: string[] = []) {
     }),
     prisma.committeeSitting.findMany({
       where: { committee: committeeWhere, date: { gte: today } },
-      orderBy: { date: "asc" },
-      take: 5,
-      omit: { transcript: true },
-      include: { committee: { select: { name: true, code: true } } },
+      orderBy: [{ date: "asc" }, { number: "asc" }],
+      take: 40,
+      select: {
+        id: true,
+        number: true,
+        date: true,
+        startTime: true,
+        room: true,
+        agenda: true,
+        closed: true,
+        committee: { select: { name: true, code: true } },
+      },
     }),
     prisma.committeeSitting.findMany({
       where: { committee: committeeWhere, date: { lt: today } },
       orderBy: { date: "desc" },
-      take: 4,
+      take: 8,
       omit: { transcript: true },
       include: { committee: { select: { name: true, code: true } } },
     }),
@@ -156,6 +167,82 @@ export async function getOverview(viewer: Viewer, domainSlugs: string[] = []) {
       select: { source: true, startedAt: true, status: true },
     }),
   ]);
+
+  // ── Kluczowe akty prawne: ruch w procesie w ostatnich tygodniach (key-acts.ts) ──
+  const keyItemWhere: Prisma.MonitoringItemWhereInput = {
+    AND: [itemWhere, { kind: { in: [...KEY_ACT_KINDS] } }, { domains: { some: {} } }],
+  };
+  const keyItemSelect = {
+    id: true,
+    title: true,
+    kind: true,
+    status: true,
+    source: true,
+    stage: true,
+    domains: {
+      where: scope.all ? undefined : { domainId: { in: scope.domainIds } },
+      select: { domain: { select: { id: true, slug: true, name: true, color: true } } },
+    },
+  } satisfies Prisma.MonitoringItemSelect;
+  const [keyEvents, keyInProgress] = await Promise.all([
+    prisma.itemEvent.findMany({
+      where: {
+        date: { gte: new Date(now.getTime() - KEY_ACTS_WINDOW_DAYS * DAY), lte: now },
+        OR: [{ type: { in: [...KEY_ACT_EVENT_TYPES] } }, { type: null }],
+        item: keyItemWhere,
+      },
+      orderBy: { date: "desc" },
+      take: 400,
+      select: { label: true, date: true, type: true, item: { select: keyItemSelect } },
+    }),
+    prisma.monitoringItem.findMany({
+      where: { AND: [keyItemWhere, { kind: "PROJEKT", status: { in: ["NOWY", "W_TOKU"] } }] },
+      orderBy: [{ documentDate: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }],
+      take: 8,
+      select: { ...keyItemSelect, documentDate: true, updatedAt: true },
+    }),
+  ]);
+  const keyActs = pickKeyActs(
+    [
+      ...keyEvents.map((e) => ({
+        itemId: e.item.id,
+        kind: e.item.kind,
+        title: e.item.title,
+        date: e.date as Date,
+        label: e.label,
+        type: e.type,
+        item: e.item,
+      })),
+      // Uzupełnienie: projekty w toku (starsza data — trafią na koniec listy).
+      ...keyInProgress.map((it) => ({
+        itemId: it.id,
+        kind: it.kind,
+        title: it.title,
+        date: new Date(Math.min(it.documentDate?.getTime() ?? 0, now.getTime() - KEY_ACTS_WINDOW_DAYS * DAY)),
+        label: it.stage ?? "W toku",
+        type: "stage" as string | null,
+        item: it,
+      })),
+    ],
+    { limit: 8, maxRegulations: 2 },
+  ).map((c) => ({
+    id: c.itemId,
+    title: c.title,
+    kind: c.item.kind,
+    status: c.item.status,
+    source: c.item.source,
+    label: c.label,
+    // Historia ze źródła (null/source) to w tym miejscu etap procesu.
+    eventType: c.type === "status" ? "status" : "stage",
+    date: c.date,
+    recent: c.date.getTime() > now.getTime() - KEY_ACTS_WINDOW_DAYS * DAY,
+    domains: c.item.domains.map((d) => d.domain),
+  }));
+
+  // ── Nadchodzące posiedzenia komisji: 14 dni; gdy mało — kolejne terminy ──
+  const horizon = today.getTime() + UPCOMING_DAYS * DAY;
+  const inHorizon = upcoming.filter((s) => s.date && s.date.getTime() < horizon);
+  const upcomingSittings = (inHorizon.length >= 6 ? inHorizon : upcoming).slice(0, 16);
 
   // ── Kanały (konstelacja) ──
   const counts = new Map<ChannelId, number>();
@@ -248,6 +335,7 @@ export async function getOverview(viewer: Viewer, domainSlugs: string[] = []) {
       })),
     })),
     ...recentSittings
+      .slice(0, 4)
       .filter((s) => s.date)
       .map((s) => ({
         id: `s-${s.id}`,
@@ -287,8 +375,10 @@ export async function getOverview(viewer: Viewer, domainSlugs: string[] = []) {
     committeesCount,
     kpis,
     timeline,
-    upcoming,
+    upcoming: upcomingSittings,
+    upcomingInHorizon: inHorizon.length,
     recentSittings,
+    keyActs,
     domains: domainCards,
     domainTotals,
     filtered: domainSlugs.length > 0,
