@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { blueskyConnector, blueskyQueries } from "./bluesky";
 import { COMPOSIO_TOOLS } from "./composio";
 import { mastodonConnector, mastodonRequests } from "./mastodon";
-import { normalizeHandle, parseHandles, watchLabel, watchMeta, watchesFor } from "./social";
+import { formatHandles, normalizeHandle, parseHandles, parseHandlesText, watchLabel, watchMeta, watchesFor } from "./social";
+import { estimateSocialCost } from "../../media/socialCost";
 import { testContext, testSocialWatches } from "./testUtils";
 import { xApiQuery, xQueries } from "./x";
 import { youtubeQueries } from "./youtube";
@@ -79,5 +80,32 @@ describe("konektory social pytają WYŁĄCZNIE o skonfigurowane pozycje", () => 
       expect(COMPOSIO_TOOLS[id].queries(empty)).toEqual([]);
     }
     expect((await blueskyConnector.run(empty)).skipped).toBe(true);
+  });
+});
+
+describe("panel: konta w formularzu i szacunek kosztu", () => {
+  it("parsuje i formatuje konta „platforma:konto”", () => {
+    const r = parseHandlesText("x:@MZ_GOV_PL, linkedin:https://www.linkedin.com/company/ministerstwo-zdrowia/\ntelegram:https://t.me/rmf24");
+    expect(r).toEqual({
+      handles: { x: "MZ_GOV_PL", linkedin: "https://www.linkedin.com/company/ministerstwo-zdrowia/", telegram: "rmf24" },
+      errors: [],
+    });
+    expect(formatHandles(r.handles)).toBe("x:MZ_GOV_PL, linkedin:https://www.linkedin.com/company/ministerstwo-zdrowia/, telegram:rmf24");
+    expect(parseHandlesText("twitter:abc, bez-dwukropka").errors).toHaveLength(2);
+  });
+
+  it("szacunek kosztu na przebieg i dobę (plan jak w imporcie)", () => {
+    const est = estimateSocialCost(ws, env({ INGEST_INTERVAL_MINUTES: "60" }), new Date("2026-12-07T12:00:00Z"));
+    expect(est.paid.map((p) => p.platform)).toEqual(["x", "linkedin", "facebook", "instagram"]);
+    expect(est.paid[0]).toMatchObject({ runs: 1, maxItems: 75, watches: 4 });
+    expect(est.paid[0].usd).toBeCloseTo(0.064, 5);
+    expect(est.totalUsd).toBeGreaterThan(0);
+    expect(est.totalUsd).toBeLessThanOrEqual(1);
+    expect(est.runsPerDay).toBe(24);
+    expect(est.perDayUsd).toBeCloseTo(est.totalUsd * 24, 6);
+    expect(est.skipped.some((n) => /TikTok/.test(n))).toBe(true);
+    expect(est.free.map((f) => f.platform)).toEqual(["bluesky", "mastodon", "telegram", "youtube"]);
+    expect(est.apifyConfigured).toBe(false);
+    expect(estimateSocialCost([], env({})).totalUsd).toBe(0);
   });
 });

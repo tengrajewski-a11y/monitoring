@@ -151,3 +151,30 @@ export function watchMeta(w: MediaSocialWatch, opts: { ownPosts?: boolean } = {}
 export function watchLimit(w: Pick<MediaSocialWatch, "maxResults">, cap = 100): number {
   return Math.max(1, Math.min(cap, Math.floor(w.maxResults || 20)));
 }
+
+/**
+ * Konta w formularzu panelu: "x:MZ_GOV_PL, linkedin:https://www.linkedin.com/company/…" (przecinki
+ * lub nowe wiersze). Zwraca konta i listę błędów (nieznana platforma, brak dwukropka).
+ */
+export function parseHandlesText(text: string): { handles: Partial<Record<SocialPlatform, string>>; errors: string[] } {
+  const handles: Partial<Record<SocialPlatform, string>> = {};
+  const errors: string[] = [];
+  for (const part of text.split(/[\n,;]+/).map((p) => p.trim()).filter(Boolean)) {
+    const idx = part.indexOf(":");
+    const key = idx > 0 ? part.slice(0, idx).trim().toLowerCase() : "";
+    if (!isSocialPlatform(key)) {
+      errors.push(`„${part.slice(0, 40)}” — oczekiwano „platforma:konto”, np. x:MZ_GOV_PL`);
+      continue;
+    }
+    const h = normalizeHandle(key, part.slice(idx + 1));
+    if (h) handles[key] = h.slice(0, 300);
+  }
+  return { handles, errors };
+}
+
+export function formatHandles(handles: Partial<Record<SocialPlatform, string>>): string {
+  return SOCIAL_PLATFORMS.filter((p) => handles[p]).map((p) => `${p}:${handles[p]}`).join(", ");
+}
+
+/** Platformy płatne (wymagają klucza i są rozliczane za wynik/zapytanie). */
+export const PAID_SOCIAL_PLATFORMS: SocialPlatform[] = ["x", "linkedin", "facebook", "instagram", "tiktok"];
