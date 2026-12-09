@@ -18,6 +18,7 @@ import { prisma } from "../db";
 import { withAdvisoryLock } from "../ingest-lock";
 import { createSejmClient, mapLimit, type SejmClient } from "./api";
 import { ingestSejmPeople } from "./people-ingest";
+import { ingestUpcomingCommitteeSittings } from "./upcoming";
 import {
   buildMpMatcher,
   buildSegmentVideoUrl,
@@ -62,6 +63,8 @@ export type SejmIngestOptions = {
   people?: boolean;
   plenary?: boolean;
   committees?: boolean;
+  /** Nadchodzące posiedzenia komisji (harmonogram, src/lib/sejm/upcoming.ts). */
+  upcoming?: boolean;
   /** Limit pobrań treści w jednym przebiegu (bezpiecznik). */
   maxFetches?: number;
   /** Bez blokady doradczej (np. gdy wywołujący już ją trzyma). */
@@ -575,6 +578,10 @@ async function runIngest(options: SejmIngestOptions): Promise<SejmIngestSummary>
       summary,
     ),
   );
+  await stage("Nadchodzące posiedzenia komisji", options.upcoming !== false, async () => {
+    const up = await ingestUpcomingCommitteeSittings({ term, client, now, skipLock: options.skipLock });
+    summary.errors.push(...up.errors.map((e) => `Harmonogram komisji: ${e}`));
+  });
   await stage("Uzupełnianie indeksu pełnotekstowego", true, async () => {
     summary.searchVectorsBackfilled = await backfillSearchVectors();
   });

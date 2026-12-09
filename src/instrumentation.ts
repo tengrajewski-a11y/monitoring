@@ -5,6 +5,7 @@
  * 1. Walidacja zmiennych środowiskowych — błędna konfiguracja zatrzymuje start
  *    z czytelnym komunikatem (zamiast błędów przy pierwszym logowaniu).
  * 2. Harmonogram automatycznego importu (INGEST_INTERVAL_MINUTES) — VPS/desktop.
+ *    Nadchodzące posiedzenia komisji — osobno, co 30 min (UPCOMING_SITTINGS_INTERVAL_MINUTES).
  * 3. Pusta tabela posłów → szybki import posłów, klubów i składów komisji w tle.
  */
 export async function register() {
@@ -14,7 +15,8 @@ export async function register() {
   const { assertEnv } = await import("./lib/env");
   assertEnv();
 
-  const { startIngestionScheduler, startPeopleImportOnBoot } = await import("./lib/scheduler");
+  const { startIngestionScheduler, startPeopleImportOnBoot, startUpcomingSittingsScheduler } = await import("./lib/scheduler");
   startIngestionScheduler();
+  startUpcomingSittingsScheduler();
   startPeopleImportOnBoot();
 }

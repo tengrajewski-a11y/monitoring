@@ -14,6 +14,7 @@ import { indexSearchAfterIngest, type SearchIndexOutcome } from "./search/after-
 import { prisma } from "./db";
 import { ingestSejmRecords, SEJM_CONNECTOR, type SejmIngestSummary } from "./sejm/ingest";
 import { ingestSejmPeople, ingestSejmPeopleIfDue, loadPeopleImportState, type SejmPeopleSummary } from "./sejm/people-ingest";
+import { ingestUpcomingCommitteeSittings, type UpcomingSummary } from "./sejm/upcoming";
 import { ingestMedia, type MediaIngestSummary } from "./media/ingest";
 
 export type IngestTrigger = "interval" | "api" | "cron" | "manual";
@@ -31,6 +32,8 @@ export type IngestionSummary = {
    * (null = niepotrzebny, bo dane są świeże, albo błąd — szczegóły w IngestionLog).
    */
   sejmPeople?: SejmPeopleSummary | null;
+  /** Nadchodzące posiedzenia komisji (harmonogram z API Sejmu); null = błąd. */
+  sejmUpcoming?: UpcomingSummary | null;
   /** Stenogramy Sejmu, posiedzenia i zapisy komisji (ekspert S); null = błąd (szczegóły w IngestionLog). */
   sejmRecords?: SejmIngestSummary | null;
   /** Monitoring mediów i social media (null = wyłączony przez MEDIA_MONITORING=off). */
@@ -67,6 +70,13 @@ export async function runScheduledIngestion(
       return null;
     });
 
+    // Nadchodzące posiedzenia komisji (porządek, godzina, sala, transmisja) — lekkie
+    // i ważne dla agencji, więc też przed długim importem legislacyjnym.
+    const sejmUpcoming = await ingestUpcomingCommitteeSittings().catch((err) => {
+      console.error("[scheduler] Import nadchodzących posiedzeń komisji nie powiódł się:", err instanceof Error ? err.message : err);
+      return null;
+    });
+
     // 1) Monitoring legislacyjny (Sejm, RCL, EUR-Lex) + komisje sejmowe.
     const legislation = await ingestAll();
 
@@ -80,7 +90,7 @@ export async function runScheduledIngestion(
       where: { source: "SEJM", connector: SEJM_CONNECTOR },
       select: { id: true },
     }));
-    const sejmRecords = await ingestSejmRecords({ sinceDays: firstSejmRun ? 30 : 14, people: false }).catch((err) => {
+    const sejmRecords = await ingestSejmRecords({ sinceDays: firstSejmRun ? 30 : 14, people: false, upcoming: false }).catch((err) => {
       console.error("[scheduler] Import Sejmu nie powiódł się:", err instanceof Error ? err.message : err);
       return null;
     });
@@ -105,6 +115,7 @@ export async function runScheduledIngestion(
       legislation,
       search,
       sejmPeople,
+      sejmUpcoming,
       sejmRecords,
       media,
     } satisfies IngestionSummary;
@@ -194,6 +205,8 @@ export function startPeopleImportOnBoot(env: Record<string, string | undefined> 
       console.info("[sejm] Brak posłów w bazie — pobieram posłów, kluby i składy komisji…");
       const r = await ingestSejmPeople();
       if (r.status === "busy") return;
+      // Świeża instalacja: od razu także harmonogram nadchodzących posiedzeń komisji.
+      void ingestUpcomingCommitteeSittings().catch(() => undefined);
       console.info(
         `[sejm] Posłowie: ${r.mps}, kluby: ${r.clubs}, komisje: ${r.committees}, członkostwa: ${r.committeeMembers} ` +
           `(${Math.round(r.durationMs / 1000)} s, ${r.requests} zapytań${r.mode === "per-record" ? ", tryb zapasowy" : ""}).`,
@@ -206,8 +219,37 @@ export function startPeopleImportOnBoot(env: Record<string, string | undefined> 
   return true;
 }
 
+const globalForUpcoming = globalThis as unknown as { upcomingTimer?: NodeJS.Timeout };
+
+/**
+ * Osobny, częsty zegar dla nadchodzących posiedzeń komisji (porządki obrad
+ * zmieniają się do ostatniej chwili): co UPCOMING_SITTINGS_INTERVAL_MINUTES
+ * (domyślnie 30, „0” wyłącza). Działa tam, gdzie harmonogram importu
+ * (INGEST_INTERVAL_MINUTES) albo gdy zmienną ustawiono wprost; nie na Vercelu.
+ */
+export function startUpcomingSittingsScheduler(env: Record<string, string | undefined> = process.env): boolean {
+  if (env.VERCEL) return false;
+  const raw = env.UPCOMING_SITTINGS_INTERVAL_MINUTES?.trim();
+  if (raw === "0") return false;
+  if (!raw && parseIntervalMinutes(env.INGEST_INTERVAL_MINUTES) === null) return false;
+  const minutes = raw ? parseIntervalMinutes(raw) : 30;
+  if (minutes === null) return false;
+  if (globalForUpcoming.upcomingTimer) return true;
+  globalForUpcoming.upcomingTimer = setInterval(() => {
+    // Najbliższe 3 tygodnie — tu porządki obrad zmieniają się najczęściej; pełny zakres w głównym imporcie.
+    ingestUpcomingCommitteeSittings({ daysAhead: 21, extendToKnown: false }).catch((err) =>
+      console.error("[scheduler] Nadchodzące posiedzenia komisji:", err instanceof Error ? err.message : err),
+    );
+  }, minutes * MINUTE);
+  globalForUpcoming.upcomingTimer.unref?.();
+  console.info(`[scheduler] Nadchodzące posiedzenia komisji odświeżane co ${minutes} min.`);
+  return true;
+}
+
 export function stopIngestionScheduler(): void {
   const state = globalForScheduler.ingestScheduler;
   if (state?.timer) clearTimeout(state.timer);
   globalForScheduler.ingestScheduler = undefined;
+  if (globalForUpcoming.upcomingTimer) clearInterval(globalForUpcoming.upcomingTimer);
+  globalForUpcoming.upcomingTimer = undefined;
 }
