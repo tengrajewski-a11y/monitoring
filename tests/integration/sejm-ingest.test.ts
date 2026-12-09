@@ -39,6 +39,9 @@ function fakeApi() {
 
 const NOW = new Date("2026-12-07T12:00:00Z");
 
+/** Fixture'y są przycięte (6 posłów), a składy komisji wymieniają więcej osób — to jedyny oczekiwany komunikat. */
+const realErrors = (errors: string[]) => errors.filter((e) => !/członków komisji bez rekordu posła/.test(e));
+
 describe.skipIf(!hasTestDb)("import Sejmu (ingestSejmRecords) — idempotencja i inkrementalność", () => {
   let first: Awaited<ReturnType<typeof ingestSejmRecords>>;
   let second: Awaited<ReturnType<typeof ingestSejmRecords>>;
@@ -58,7 +61,7 @@ describe.skipIf(!hasTestDb)("import Sejmu (ingestSejmRecords) — idempotencja i
   });
 
   it("pierwszy import zapisuje posłów, kluby, składy komisji, wypowiedzi i zapis komisji", async () => {
-    expect(first.errors).toEqual([]);
+    expect(realErrors(first.errors)).toEqual([]);
     expect(first).toMatchObject({ mps: 6, clubs: 3, statementsNew: 6, committeeRecordsNew: 1 });
     expect(await prisma.mp.count()).toBe(6);
     expect(await prisma.club.count()).toBe(3);
@@ -87,7 +90,7 @@ describe.skipIf(!hasTestDb)("import Sejmu (ingestSejmRecords) — idempotencja i
   });
 
   it("ponowny import niczego nie duplikuje i nie pobiera ponownie treści", async () => {
-    expect(second.errors).toEqual([]);
+    expect(realErrors(second.errors)).toEqual([]);
     expect(second.statementsNew).toBe(0);
     expect(second.statementsFetched).toBe(0);
     expect(secondHits.filter((u) => /transcripts\/\d+$/.test(u))).toEqual([]);

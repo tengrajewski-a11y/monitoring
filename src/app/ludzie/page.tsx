@@ -6,6 +6,9 @@ import { firstParam } from "@/lib/search-params";
 import { COMMITTEE_TYPE_LABEL, pluralizePL } from "@/lib/labels";
 import { parseCode, parsePositiveInt } from "@/lib/sejm/params";
 import { getCommitteeMembers, getPeopleDirectory } from "@/lib/people";
+import { isStaffRole } from "@/lib/roles";
+import { getPeopleImportStatus } from "@/lib/sejm/import-status";
+import { PeopleImportPanel, PeopleImportRunning } from "@/components/sejm/PeopleImportPanel";
 import {
   Badge,
   Card,
@@ -55,6 +58,10 @@ export default async function PeoplePage({
     page,
   });
   const selectedCommittee = view === "komisje" && committee ? await getCommitteeMembers(user, committee) : null;
+  const importStatus = await getPeopleImportStatus();
+  const noPeople = dir.allMps === 0;
+  const lastImportError =
+    importStatus.lastRun?.status === "error" ? (importStatus.lastRun.errorMessage ?? "nieznany błąd").slice(0, 300) : null;
 
   const filterParams = { q, klub: club, komisja: committee, wygasle: showInactive || undefined };
   const hasFilters = Boolean(q || club || committee || showInactive);
@@ -67,16 +74,24 @@ export default async function PeoplePage({
         description="Oficjalne dane kontaktowe z API Sejmu: e-maile posłów, adresy klubów, telefony sekretariatów komisji i ich składy."
       />
 
-      <ParamTabs
-        label="Widok katalogu"
-        tabs={[
-          { href: "/ludzie", label: "Posłowie", active: view === "poslowie", count: dir.activeMps },
-          { href: "/ludzie?widok=komisje", label: "Komisje", active: view === "komisje", count: dir.committees.length },
-          { href: "/ludzie?widok=kluby", label: "Kluby i koła", active: view === "kluby", count: dir.clubs.length },
-        ]}
-      />
+      {noPeople ? (
+        <PeopleImportPanel canImport={isStaffRole(user.role)} running={importStatus.running} lastError={lastImportError} />
+      ) : (
+        importStatus.running && <PeopleImportRunning />
+      )}
 
-      {view === "poslowie" && (
+      {!noPeople && (
+        <ParamTabs
+          label="Widok katalogu"
+          tabs={[
+            { href: "/ludzie", label: "Posłowie", active: view === "poslowie", count: dir.activeMps },
+            { href: "/ludzie?widok=komisje", label: "Komisje", active: view === "komisje", count: dir.committees.length },
+            { href: "/ludzie?widok=kluby", label: "Kluby i koła", active: view === "kluby", count: dir.clubs.length },
+          ]}
+        />
+      )}
+
+      {!noPeople && view === "poslowie" && (
         <section id="poslowie" aria-label="Posłowie" className="flex flex-col gap-4">
           <form action="/ludzie" role="search" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             <label className="relative col-span-2 sm:min-w-[260px] sm:flex-1">
@@ -194,7 +209,7 @@ export default async function PeoplePage({
         </section>
       )}
 
-      {view === "komisje" && (
+      {!noPeople && view === "komisje" && (
         <section id="komisje" aria-label="Komisje" className="flex flex-col gap-4">
           {selectedCommittee && (
             <Card id="sklad" as="section" aria-labelledby="sklad-title">
@@ -293,7 +308,7 @@ export default async function PeoplePage({
         </section>
       )}
 
-      {view === "kluby" && (
+      {!noPeople && view === "kluby" && (
         <section id="kluby" aria-label="Kluby i koła">
           {dir.clubs.length === 0 ? (
             <EmptyState title="Brak danych o klubach" description="Uruchom import danych Sejmu." />

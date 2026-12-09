@@ -6,7 +6,7 @@
  *   npx tsx scripts/ingest-sejm.ts --days 14       # krótsze okno
  *   npx tsx scripts/ingest-sejm.ts --records-days 180 --only committees
  *
- * Opcje: --days N, --records-days N, --only people|plenary|committees (można powtarzać).
+ * Opcje: --days N, --records-days N, --only people|plenary|committees|upcoming (można powtarzać).
  */
 import "dotenv/config";
 import { prisma } from "../src/lib/db";
@@ -38,6 +38,7 @@ async function main() {
     people: stage("people"),
     plenary: stage("plenary"),
     committees: stage("committees"),
+    upcoming: stage("upcoming"),
     log: (m) => console.log(`  ${m}`),
   });
 

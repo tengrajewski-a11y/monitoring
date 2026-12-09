@@ -50,7 +50,7 @@ function toResponse(run: IngestionRun) {
       409,
     );
   }
-  const { legislation, media, trigger, startedAt, finishedAt, durationMs } = run.summary;
+  const { legislation, media, trigger, startedAt, finishedAt, durationMs, sejmPeople, sejmRecords } = run.summary;
   return json({
     ok: true,
     status: "completed",
@@ -67,6 +67,27 @@ function toResponse(run: IngestionRun) {
       errorMessage: r.errorMessage,
     })),
     komisje: legislation.komisje,
+    sejmPeople:
+      sejmPeople && sejmPeople.status === "ran"
+        ? {
+            mps: sejmPeople.mps,
+            mpsActive: sejmPeople.mpsActive,
+            clubs: sejmPeople.clubs,
+            committees: sejmPeople.committees,
+            committeeMembers: sejmPeople.committeeMembers,
+            mode: sejmPeople.mode,
+            errors: sejmPeople.errors.length,
+          }
+        : null,
+    sejmRecords:
+      sejmRecords && sejmRecords.status === "ran"
+        ? {
+            plenaryDaysChecked: sejmRecords.plenaryDaysChecked,
+            statementsNew: sejmRecords.statementsNew,
+            committeeRecordsNew: sejmRecords.committeeRecordsNew,
+            errors: sejmRecords.errors.length,
+          }
+        : null,
     media:
       media && "connectors" in media
         ? {

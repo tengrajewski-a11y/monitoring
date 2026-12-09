@@ -39,7 +39,7 @@ export async function getPeopleDirectory(viewer: Viewer, filters: PeopleFilters 
     ],
   };
 
-  const [total, mps, clubs, committees, activeMps] = await Promise.all([
+  const [total, mps, clubs, committees, activeMps, allMps] = await Promise.all([
     prisma.mp.count({ where }),
     prisma.mp.findMany({
       where,
@@ -64,6 +64,7 @@ export async function getPeopleDirectory(viewer: Viewer, filters: PeopleFilters 
       select: { code: true, name: true, type: true, phone: true, _count: { select: { members: true } } },
     }),
     prisma.mp.count({ where: { active: true } }),
+    prisma.mp.count(),
   ]);
 
   return {
@@ -74,6 +75,8 @@ export async function getPeopleDirectory(viewer: Viewer, filters: PeopleFilters 
     clubs,
     committees,
     activeMps,
+    /** Wszyscy posłowie w bazie (0 = katalog jeszcze niepobrany → pusty stan z importem). */
+    allMps,
   };
 }
 

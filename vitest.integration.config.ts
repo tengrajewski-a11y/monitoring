@@ -9,7 +9,11 @@ import path from "node:path";
  */
 export default defineConfig({
   resolve: {
-    alias: { "@": path.resolve(__dirname, "src") },
+    alias: {
+      "@": path.resolve(__dirname, "src"),
+      // Moduły tylko-serwerowe (np. src/lib/people.ts) importowane w testach na prawdziwej bazie.
+      "server-only": path.resolve(__dirname, "tests/integration/server-only-stub.ts"),
+    },
   },
   test: {
     environment: "node",
