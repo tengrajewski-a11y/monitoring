@@ -10,6 +10,8 @@
  *    bytes”); typ zapisany w bazie wynika z sygnatury, nie z deklaracji klienta.
  *  - Pliki nie są serwowane statycznie — tylko przez Route Handler
  *    `/api/zalaczniki/[id]`, który sprawdza sesję i widoczność wpisu.
+ *  - Komentarze `turbopackIgnore` — ścieżki są dynamiczne (katalog z env); bez nich
+ *    Next śledziłby cały projekt do wyniku `standalone` (aplikacja desktopowa).
  */
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -77,7 +79,7 @@ export function validateImageUpload(file: { name: string; type: string; size: nu
 /** Katalog załączników (bezwzględny). */
 export function uploadsDir(env: Record<string, string | undefined> = process.env): string {
   const configured = env.UPLOADS_DIR?.trim();
-  return path.resolve(configured || path.join(process.cwd(), "uploads"));
+  return path.resolve(/*turbopackIgnore: true*/ configured || path.join(process.cwd(), "uploads"));
 }
 
 const STORAGE_PATH_RE = /^journal\/\d{4}\/\d{2}\/[a-f0-9]{32}\.(jpg|png|webp|gif)$/;
@@ -85,7 +87,7 @@ const STORAGE_PATH_RE = /^journal\/\d{4}\/\d{2}\/[a-f0-9]{32}\.(jpg|png|webp|gif
 /** Ścieżka względna → bezwzględna; odrzuca wszystko poza wzorcem generowanym przez serwer. */
 export function resolveStoragePath(storagePath: string, root = uploadsDir()): string | null {
   if (!STORAGE_PATH_RE.test(storagePath)) return null;
-  const full = path.resolve(root, storagePath);
+  const full = path.resolve(/*turbopackIgnore: true*/ root, storagePath);
   const rel = path.relative(root, full);
   if (rel.startsWith("..") || path.isAbsolute(rel)) return null;
   return full;
@@ -108,8 +110,8 @@ export async function storeImage(
   const storagePath = newStoragePath(meta.extension);
   const full = resolveStoragePath(storagePath, root);
   if (!full) throw new Error("Nieprawidłowa ścieżka załącznika.");
-  await mkdir(path.dirname(full), { recursive: true });
-  await writeFile(full, data, { flag: "wx", mode: 0o640 });
+  await mkdir(/*turbopackIgnore: true*/ path.dirname(full), { recursive: true });
+  await writeFile(/*turbopackIgnore: true*/ full, data, { flag: "wx", mode: 0o640 });
   return {
     storagePath,
     originalName: sanitizeFileName(meta.name) || `zdjecie.${meta.extension}`,
@@ -122,9 +124,9 @@ export async function readStoredFile(storagePath: string, root = uploadsDir()): 
   const full = resolveStoragePath(storagePath, root);
   if (!full) return null;
   try {
-    const info = await stat(full);
+    const info = await stat(/*turbopackIgnore: true*/ full);
     if (!info.isFile()) return null;
-    return await readFile(full);
+    return await readFile(/*turbopackIgnore: true*/ full);
   } catch {
     return null;
   }
@@ -134,7 +136,7 @@ export async function readStoredFile(storagePath: string, root = uploadsDir()): 
 export async function deleteStoredFile(storagePath: string, root = uploadsDir()): Promise<void> {
   const full = resolveStoragePath(storagePath, root);
   if (!full) return;
-  await rm(full, { force: true });
+  await rm(/*turbopackIgnore: true*/ full, { force: true });
 }
 
 /** Nazwa do wyświetlenia / Content-Disposition — bez ścieżek i znaków sterujących. */
