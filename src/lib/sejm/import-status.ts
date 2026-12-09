@@ -9,11 +9,13 @@ import { prisma } from "../db";
 import { INGEST_LOCK_KEY } from "../ingest-lock";
 import { SEJM_CONNECTOR, SEJM_INGEST_LOCK_KEY } from "./ingest";
 import { SEJM_PEOPLE_CONNECTOR, SEJM_PEOPLE_LOCK_KEY } from "./people-ingest";
+import { SEJM_UPCOMING_LOCK_KEY } from "./upcoming";
 
 export const IMPORT_LOCKS = {
   all: INGEST_LOCK_KEY,
   sejmRecords: SEJM_INGEST_LOCK_KEY,
   sejmPeople: SEJM_PEOPLE_LOCK_KEY,
+  sejmUpcoming: SEJM_UPCOMING_LOCK_KEY,
 } as const;
 
 export type ImportLockName = keyof typeof IMPORT_LOCKS;

@@ -210,6 +210,8 @@ async function run(options: UpcomingOptions): Promise<UpcomingSummary> {
       startedAt: new Date(started),
       finishedAt: new Date(),
       status: fatal ? "error" : "success",
+      // Zakres skanu i posiedzenia podkomisji (pomijane) — pokazywane na stronie Stan danych.
+      mode: summary.lastDay ? `do ${summary.lastDay}; podkomisje: ${summary.subcommitteeSittings}` : null,
       itemsFound: summary.committeeSittings,
       itemsNew: summary.created,
       itemsUpdated: summary.updated,

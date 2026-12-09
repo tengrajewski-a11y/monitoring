@@ -8,6 +8,7 @@ const TABS = [
   { href: "/panel-admina/klienci", label: "Klienci" },
   { href: "/panel-admina/dziedziny", label: "Dziedziny" },
   { href: "/panel-admina/frazy", label: "Frazy (media)" },
+  { href: "/panel-admina/stan-danych", label: "Stan danych" },
 ];
 
 export default async function PanelAdminaLayout({ children }: { children: React.ReactNode }) {

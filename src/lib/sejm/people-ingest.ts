@@ -318,10 +318,23 @@ async function run(options: SejmPeopleOptions): Promise<SejmPeopleSummary> {
 
     // Zapisujemy tylko rekordy, które się zmieniły (~500 upsertów przy każdym imporcie byłoby zbędnie wolne).
     const writeMps = async (list: RawMp[]) => {
-      for (const mp of list.map((m) => mapMp(m, term))) {
-        if (!mp) continue;
+      const records = list.map((m) => mapMp(m, term)).filter((m): m is NonNullable<typeof m> => m !== null);
+      // Nowi posłowie (np. świeża baza) — jednym zapytaniem zamiast ~500 upsertów.
+      const fresh = records.filter((m) => !mpIdBySejmId.has(m.sejmId));
+      if (fresh.length > 0) {
+        await prisma.mp.createMany({ data: fresh.map((m) => ({ term, ...m })), skipDuplicates: true });
+        const created = await prisma.mp.findMany({
+          where: { term, sejmId: { in: fresh.map((m) => m.sejmId) } },
+          select: { id: true, sejmId: true },
+        });
+        for (const m of created) mpIdBySejmId.set(m.sejmId, m.id);
+        summary.mpsChanged += fresh.length;
+      }
+      const freshIds = new Set(fresh.map((m) => m.sejmId));
+      for (const mp of records) {
         summary.mps++;
         if (mp.active) summary.mpsActive++;
+        if (freshIds.has(mp.sejmId)) continue;
         const prev = existingBySejmId.get(mp.sejmId);
         if (prev && sameFields(prev, mp)) continue;
         const saved = await prisma.mp.upsert({
