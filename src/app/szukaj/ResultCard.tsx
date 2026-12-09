@@ -5,7 +5,7 @@ import type { SearchHit } from "@/lib/search/search";
 import { channelForSource, type ChannelId } from "@/lib/channels";
 import { Badge, ChannelIcon, DomainChip } from "@/components/ui";
 
-type DomainInfo = { id: string; name: string; color: string };
+export type DomainInfo = { id: string; name: string; color: string };
 
 const SOURCE_LABEL: Record<string, string> = {
   SEJM: "Sejm RP",
@@ -14,6 +14,7 @@ const SOURCE_LABEL: Record<string, string> = {
   KOMISJE: "Komisje sejmowe",
   MEDIA: "Media",
   SOCIAL: "Social media",
+  DZIENNIK: "Dziennik agencji",
 };
 
 export function Highlighted({ segments }: { segments: SnippetSegment[] }) {

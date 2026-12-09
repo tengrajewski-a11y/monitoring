@@ -13,6 +13,7 @@ import type { Prisma } from "../../generated/prisma/client";
 import { resolveAccessScope, type AccessScope, type Viewer } from "../queries";
 import { isStaffRole } from "../roles";
 import { classifyDomains, loadDomainKeywords } from "../search/adapters/sittings";
+import { foldWord } from "../search/text";
 import { hybridSearch, type SearchResult } from "../search/search";
 import { clientRelatedWhere } from "../journal/queries";
 import { sharedRecordWhere } from "../journal/scope";
@@ -248,11 +249,20 @@ export async function getClientCard(viewer: Viewer, slug: string, options: { now
   ]);
 
   // Posiedzenia komisji w dziedzinach klienta — klasyfikacja słowami kluczowymi (jak w indeksie).
+  // Dodatkowo: porządek obrad wymienia markę/frazę klienta (np. nazwę firmy lub produktu).
   const domainSet = new Set(domainIds);
+  const foldedPhrases = client.phrases.map((p) => ({ phrase: p, folded: foldWord(p) })).filter((p) => p.folded.length >= 3);
   const upcomingSittings = sittings
-    .map((s) => ({ ...s, domainIds: classifyDomains(`${s.committee.name}\n${s.agenda ?? ""}`, keywords) }))
-    .filter((s) => s.domainIds.some((d) => domainSet.has(d)))
-    .slice(0, 10);
+    .map((s) => {
+      const agenda = foldWord(s.agenda ?? "");
+      return {
+        ...s,
+        domainIds: classifyDomains(`${s.committee.name}\n${s.agenda ?? ""}`, keywords).filter((d) => domainSet.has(d)),
+        matchedPhrases: foldedPhrases.filter((p) => agenda.includes(p.folded)).map((p) => p.phrase),
+      };
+    })
+    .filter((s) => s.domainIds.length > 0 || s.matchedPhrases.length > 0)
+    .slice(0, 12);
 
   const nextMilestones = processes
     .flatMap((p) =>
