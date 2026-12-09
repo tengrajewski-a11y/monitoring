@@ -35,6 +35,8 @@ export type FetchOptions = {
   retries?: number;
   /** Bazowy odstęp przed ponowieniem (ms), podwajany przy każdej próbie. */
   backoffMs?: number;
+  /** Odstępy ponowień przy odpowiedzi nie-JSON / stronie zapory (fetchJson). */
+  firewallBackoffMs?: number[];
 };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -78,12 +80,37 @@ export async function fetchWithRetry(url: string, opts: FetchOptions = {}): Prom
   throw lastError instanceof Error ? lastError : new HttpError(String(lastError));
 }
 
+/** Strona zapory („Request Rejected”) zwracana przez niektóre API z kodem 200 zamiast JSON. */
+export function looksLikeFirewallPage(text: string): boolean {
+  const head = text.slice(0, 2000);
+  return /<title>\s*Request Rejected\s*<\/title>/i.test(head) || /The requested URL was rejected/i.test(head);
+}
+
+/** Odstępy ponowień, gdy zapora odrzuca zapytanie (zwykle chwilowo, przy dużym ruchu). */
+const FIREWALL_BACKOFF_MS = [4_000, 12_000, 30_000];
+
 export async function fetchJson<T>(url: string, opts: FetchOptions = {}): Promise<T> {
-  const res = await fetchWithRetry(url, {
-    ...opts,
-    headers: { Accept: "application/json", ...opts.headers },
-  });
-  return (await res.json()) as T;
+  const backoff = opts.firewallBackoffMs ?? FIREWALL_BACKOFF_MS;
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetchWithRetry(url, {
+      ...opts,
+      headers: { Accept: "application/json", ...opts.headers },
+    });
+    const text = await res.text();
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      const firewall = looksLikeFirewallPage(text);
+      if (attempt >= backoff.length) {
+        throw new HttpError(
+          firewall
+            ? `Zapora źródła odrzuciła zapytanie („Request Rejected”) dla ${url}`
+            : `Odpowiedź nie jest poprawnym JSON dla ${url}`,
+        );
+      }
+      await sleep(backoff[attempt] + Math.floor(Math.random() * 500));
+    }
+  }
 }
 
 export async function fetchText(url: string, opts: FetchOptions = {}): Promise<string> {
